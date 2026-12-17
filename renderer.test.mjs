@@ -147,3 +147,4 @@ test('streaming partial frames with Divider, Badge, and Progress never crash',()
   }
   assert.match(parsePanel(panelDoc,true),/DIVIDER\nBADGE\|Live\|success\nPROGRESS\|Sync\|64\|100\nEND\|1\n$/);
 });
+test('invalid argument errors name the component and field',()=>assert.throws(()=>decoder()('root = Card([Badge("x", "purple")])',true),/Badge field "\/tone" expects one of/));

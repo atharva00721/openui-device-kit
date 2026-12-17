@@ -452,7 +452,7 @@ export function decoder(){
     const parsed=(composedRoot?q:p).set(source,done);
     const {root,meta,stateDeclarations,queryStatements,mutationStatements}=parsed;
     if(!root || root.typeName!==(composedRoot??'Panel')) {if(done)throw Error('Missing Panel, Stack, or Card root');return null;}
-    if(done&&(meta.unresolved?.length||meta.errors?.length||meta.incomplete)) throw Error('Incomplete or invalid OpenUI program');
+    if(done&&(meta.unresolved?.length||meta.errors?.length||meta.incomplete)){const e=meta.errors?.[0];throw Error('Incomplete or invalid OpenUI program'+(e?.message?': '+(e.component?e.component+' ':'')+e.message:''));}
     if(composedRoot){
       if(done&&(Object.keys(stateDeclarations??{}).length||queryStatements?.length||mutationStatements?.length))
         throw Error('State, queries and mutations are not supported');

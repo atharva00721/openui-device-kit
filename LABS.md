@@ -8,7 +8,7 @@ This directory index covers experimental tooling, firmware, and browser exhibits
 
 For the core renderer quickstart, CLI, and C++17 embedding guide, see [README.md](README.md).
 
-## Moved from README
+## Tools and examples
 
 ### Device setup, sensor tools, and Pump Bench
 
