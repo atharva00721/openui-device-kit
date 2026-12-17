@@ -3,61 +3,81 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#f5f4ee">
-<meta name="description" content="Run your own OpenUI on a real LVGL display in the browser. Interrupt a stream, retry, and keep your edit.">
-<title>Spectre Panel · OpenUI on LVGL</title>
+<meta name="theme-color" content="#eeefef">
+<meta name="description" content="A small desk display built from streamed OpenUI. Try real LVGL widgets in your browser.">
+<title>Spectre Desk · OpenUI on LVGL</title>
 <link rel="stylesheet" href="style.css"><link rel="icon" href="mark.svg">
 <script type="module" src="app.js"></script>
 </head>
 <body>
-<header><div class="brand"><img width="33" height="33" alt="" src="mark.svg">Spectre Panel</div>
-<a class="film" href="demo.mp4" id="watch"><svg width="12" height="14" viewBox="0 0 12 14" fill="currentColor" aria-hidden="true"><path d="M1 1L11 7 1 13Z"/></svg> Watch recovery <span>0:58</span></a></header>
+<div class="shell">
+<header>
+  <a class="brand" href="." aria-label="Spectre Desk home"><img width="23" height="23" alt="" src="mark.svg">Spectre<span>Desk</span></a>
+  <nav aria-label="Demo navigation">
+    <a href="#playground" id="openEditor">OpenUI lab</a>
+    <a class="film" href="demo.mp4" id="watch"><svg width="9" height="10" viewBox="0 0 12 14" fill="currentColor" aria-hidden="true"><path d="M1 1L11 7 1 13Z"/></svg> Watch recovery</a>
+  </nav>
+</header>
 <main>
 <section class="intro">
-  <div><span class="eyebrow">INTERACTIVE DEMO / SPECTRE DESK</span>
-  <h1>Meet Spectre Desk.</h1></div>
-  <div class="intro-info"><p>A small screen for what your code is doing. Advance the simulated build to see OpenUI become real native widgets.</p><ol class="pipeline" aria-label="How this works"><li>Sample CI event</li><li>OpenUI text</li><li>LVGL display</li></ol><a class="quiet mobile-edit" href="#playground">Edit OpenUI ↓</a></div>
+  <div><div class="eyebrow"><span class="registration" aria-hidden="true"></span> SP / 01 &nbsp; • &nbsp; INTERACTIVE DEMO</div>
+  <h1>A small screen.<br><span>For busy builds.</span></h1></div>
+  <p>A desk display built from streamed OpenUI. Step through a simulated build to see it change.</p>
 </section>
-<div class="lab">
+<div class="lab" aria-label="Spectre Desk simulator">
 <section class="bench" aria-label="Interactive control panel">
   <div class="instrument">
-    <div class="bezel"><i></i><b>SP / 01</b><span>DEVICE SIMULATOR</span><i></i></div>
-    <canvas width="480" height="360" id="screen" tabindex="0" aria-label="Interactive LVGL display. Use the slider or buttons on the display or use the keyboard controls below.">Spectre Panel 480 by 360 LVGL framebuffer.</canvas>
+    <div class="bezel"><i></i><b>SP / 01</b><span></span><i></i></div>
+    <canvas width="480" height="360" id="screen" tabindex="0" aria-label="Interactive LVGL display. Use arrow keys to adjust the displayed slider and Enter to apply, when available.">Spectre Desk 480 by 360 LVGL framebuffer.</canvas>
     <div class="bezel base"><i></i><span>480 × 360 &nbsp; / &nbsp; RGB565</span><b class="lamp"></b><i></i></div>
   </div>
 </section>
 <section class="guide" aria-label="Demo status">
-  <div class="row"><span class="tag" id="step" role="status">STARTING</span><span class="mode-label" id="modeLabel">SPECTRE DESK</span></div>
+  <div class="telemetry">
+    <div class="mode-label" id="modeLabel">SIMULATED BUILD</div>
+    <ol class="steps" aria-label="Build states">
+      <li aria-current="step"><span>01</span> Running</li>
+      <li><span>02</span> Failed</li>
+      <li><span>03</span> Passed</li>
+    </ol>
+    <span class="tag" id="step" role="status">STARTING</span>
+  </div>
   <div aria-live="polite" aria-atomic="true"><h2 id="title">Loading LVGL…</h2>
   <p id="hint">Starting the simulator on this device.</p></div>
-  <div class="actions"><button type="button" id="next" disabled>Loading…</button><a class="quiet" href="#playground" id="openEditor">Edit OpenUI ↓</a></div>
-  <div class="input" id="input" hidden>
-    <label for="value">Adjust slider</label><input id="value" type="range" min="0" max="100" value="0" />
+  <div class="actions"><button type="button" id="next" disabled>Loading…</button></div>
+  <div class="controls">
+    <div class="input" id="input" hidden>
+      <label for="value">Adjust slider</label><input id="value" type="range" min="0" max="100" value="0" />
+    </div>
+    <div class="native-actions"><button type="button" id="accessibleApply" hidden>Activate panel button</button></div>
+    <dl>
+      <div><dt>Stream default</dt><dd id="model">—</dd></div>
+      <div><dt>Local value</dt><dd id="level">—</dd></div>
+      <div><dt>Local actions</dt><dd id="count">0</dd></div>
+    </dl>
   </div>
-  <div class="native-actions"><button type="button" id="accessibleApply" hidden>Activate panel button</button></div>
-  <dl>
-    <div><dt>Stream default</dt><dd id="model">—</dd></div>
-    <div><dt>Local value</dt><dd id="level">—</dd></div>
-    <div><dt>Local actions</dt><dd id="count">0</dd></div>
-  </dl>
-  <button class="reset secondary" id="reset" type="button" disabled>Try stream recovery</button>
 </section>
 </div>
-<details id="playground"><summary>OpenUI playground <span class="summary-note">Try your own design</span></summary>
+<div class="process">
+  <span>HOW IT WORKS</span>
+  <ol class="pipeline" aria-label="How it works"><li>Sample CI event</li><li>OpenUI text</li><li>LVGL display</li></ol>
+</div>
+<details id="playground"><summary>OpenUI lab <span class="summary-note">Write a screen or test stream recovery</span></summary>
 <div class="editor">
   <div class="editor-top">
     <div><label for="example">Load a starter screen</label><select id="example"><option value="">Choose a starter…</option></select></div>
-    <p id="help">Source runs only on this device.</p>
+    <button class="secondary" id="reset" type="button" disabled>Try stream recovery</button>
   </div>
   <label for="source">OpenUI source</label>
   <textarea id="source" rows="10" spellcheck="false" autocomplete="off" autocapitalize="off" aria-describedby="subset" maxlength="8192"></textarea>
   <p class="diagnostic" id="diagnostic" role="status"></p>
   <div class="editor-bottom"><button class="primary" id="run" type="button" disabled>Render OpenUI</button><span id="subset">Use a starter to see supported components and argument order.</span></div>
+  <details id="incoming"><summary>Incoming source <span class="summary-note" id="lines"></span></summary>
+  <pre id="code"></pre></details>
 </div></details>
-<details id="incoming"><summary>Incoming source <span class="summary-note" id="lines"></span></summary>
-<pre id="code"></pre></details>
-<footer><span>Real LVGL in WebAssembly · Local inputs only · No model calls</span><a href="licenses.txt">Licenses</a></footer>
+<footer><span>Real LVGL in WebAssembly. No model calls or hardware commands.</span><a href="licenses.txt">Licenses</a></footer>
 </main>
+</div>
 <dialog aria-label="Spectre Panel video walkthrough" id="film"><div class="row"><b>Desktop recovery walkthrough · 0:58</b><button id="close" type="button">Close ×</button></div>
 <video controls playsinline preload="none" src="demo.mp4"></video></dialog>
 </body>

@@ -33,7 +33,11 @@ function update(){
   lastUI=key;
   document.body.dataset.mode=mode;
   document.body.dataset.signal=phase==='invalid'||phase==='failed'||(mode==='desk'&&desk===1&&phase==='ready')?'failed':phase!=='ready'?'receiving':mode==='desk'&&desk===0?'receiving':'passed';
-  updateText('modeLabel',mode==='desk'?'SPECTRE DESK':mode==='drill'?'RECOVERY TEST':'PLAYGROUND');
+  updateText('modeLabel',mode==='desk'?'SIMULATED BUILD':mode==='drill'?'RECOVERY TEST':'OPENUI LAB');
+  for(const [i,item] of document.querySelectorAll('.steps li').entries()){
+    if(mode==='desk'&&i===desk)item.setAttribute('aria-current','step');
+    else if(item.hasAttribute('aria-current'))item.removeAttribute('aria-current');
+  }
   updateText('model',mode==='drill'&&received>=3?(phase==='retry'||phase==='ready'?'15%':'42%'):'—');
   updateText('level',level<0?'—':level+'%');
   updateText('count',commits);
@@ -46,14 +50,14 @@ function update(){
     text('INVALID SOURCE','Nothing applied.',scriptError,'Edit OpenUI');
   }else if(mode==='desk'){
     if(phase!=='ready'){
-      text('RECEIVING','Loading the desk…','The fixture is streaming this screen into LVGL.','Receiving…',true);
+      text('RECEIVING','Loading the desk…','OpenUI is streaming into the display.','Receiving…',true);
     }else{
       const s=deskStages[desk];
       text(s.status,s.title,commits&&applied>=0?'Saved '+applied+'% locally. '+s.hint:s.hint,s.next);
     }
   }else if(mode==='editor'){
     if(phase==='ready'&&ready){
-      text('RENDERED',commits&&applied>=0?'Saved '+applied+'% locally.':'Your screen is live.','Interact with the display or edit the source again. Changes stay in this simulator.','Edit OpenUI');
+      text('RENDERED',commits&&applied>=0?'Saved '+applied+'% locally.':'Your screen is live.','Your OpenUI is running in LVGL. All inputs stay here.','Edit OpenUI');
     }else{
       text('RECEIVING','Rendering OpenUI…','Only this browser sees the document.','Receiving…',true);
     }
@@ -183,7 +187,11 @@ async function boot(){
   $('accessibleApply').onclick=apply;
   for(const link of document.querySelectorAll('a[href="#playground"]'))link.onclick=e=>{e.preventDefault();openEditor()};
   $('reset').disabled=false;
-  $('reset').onclick=()=> mode==='drill'?showDesk().catch(failure):startRecovery().catch(failure);
+  $('reset').onclick=()=>{
+    screen.focus();
+    if(mode==='drill')showDesk().catch(failure);
+    else startRecovery().catch(failure);
+  };
   $('next').onclick=()=>{
     if(phase==='invalid'||(mode==='editor'&&phase==='ready'))openEditor();
     else if(mode==='desk'&&phase==='ready')showDesk((desk+1)%deskStages.length).catch(failure);
