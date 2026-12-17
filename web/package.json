@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node smoke.mjs"
+    "test": "npm run test:renderer && npm run test:attention",
+    "test:renderer": "node smoke.mjs && node playground-smoke.mjs",
+    "test:attention": "node --test attention/queue.test.mjs && node attention/wasm-smoke.mjs"
   },
   "dependencies": {
     "@bjorn3/browser_wasi_shim": "0.4.2",
