@@ -32,6 +32,8 @@ function update(){
   if(key===lastUI)return;
   lastUI=key;
   document.body.dataset.mode=mode;
+  document.body.dataset.signal=phase==='invalid'||phase==='failed'||(mode==='desk'&&desk===1&&phase==='ready')?'failed':phase!=='ready'?'receiving':mode==='desk'&&desk===0?'receiving':'passed';
+  updateText('modeLabel',mode==='desk'?'SPECTRE DESK':mode==='drill'?'RECOVERY TEST':'PLAYGROUND');
   updateText('model',mode==='drill'&&received>=3?(phase==='retry'||phase==='ready'?'15%':'42%'):'—');
   updateText('level',level<0?'—':level+'%');
   updateText('count',commits);
@@ -39,7 +41,7 @@ function update(){
   $('input').hidden=level<0 || !d.slider();
   if(level>=0&&$('value').value!==String(level))$('value').value=level;
   $('accessibleApply').hidden=mode==='drill'||!ready||!d.action();
-  $('reset').textContent=mode==='drill'?'Exit recovery':'Try stream recovery';
+  $('reset').textContent=mode==='drill'?'Exit recovery':'Try stream recovery →';
   if(phase==='invalid'){
     text('INVALID SOURCE','Nothing applied.',scriptError,'Edit OpenUI');
   }else if(mode==='desk'){

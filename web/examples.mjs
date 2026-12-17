@@ -16,22 +16,22 @@ export const examples={
 export const subset='Roots: Panel or Stack. Supports Card, TextContent, Buttons, Button, Readout, History, one Level and one local ApplyLevel action. No external actions, state, queries, or mutations.';
 
 export const deskStages=[
-  {status:'DESK / RUNNING',title:'Your desk, between builds.',hint:'A simulated CI run in progress. Turn the chime up or down on the display, or advance the test feed.',next:'Next event',
+  {status:'RUNNING',title:'Build in progress.',hint:'OpenUI built this screen from a sample CI event. Try the alert slider on the display, or advance the build.',next:'Next event',
    source:[
       'root = Panel("SPECTRE DESK", [task, sound, apply, step])',
-      'task = Readout("CHECKS RUNNING", 4, "/ 6")',
-      'sound = Level("Status chime", 40)',
-      'apply = Apply("Save chime level")',
+      'task = Readout("CHECKS COMPLETE", 4, "/ 6")',
+      'sound = Level("Alert level", 40)',
+      'apply = Apply("Save alert level")',
       'step = Readout("ELAPSED SECONDS", 45, "s")',
    ].join('\n')},
-  {status:'DESK / FAILED',title:'One check needs attention.',hint:'The fixture reports one failed test. Simulate a retry to see the desk swap to a different screen.',next:'Retry checks',
+  {status:'FAILED',title:'One check failed.',hint:'The new event replaces the controls with test results. Retry to stream the completion screen.',next:'Retry checks',
    source:[
       'root = Panel("CHECK FAILED", [tasks, timing, passed])',
       'tasks = Readout("FAILED TESTS", 1, "")',
       'timing = History("CHECK DURATIONS", [14,32,34,42,67,78])',
       'passed = Readout("PASSED CHECKS", 5, "/ 6")',
    ].join('\n')},
-  {status:'DESK / PASSED',title:'All checks passed.',hint:'The fixture finished successfully. This is a local simulation, not a real GitHub workflow.',next:'Replay desk run',
+  {status:'PASSED',title:'All checks passed.',hint:'The display now shows the finished build. This test feed is local; it never connects to GitHub.',next:'Replay desk run',
    source:[
       'root = Panel("ALL CHECKS PASSED", [checks, score])',
       'checks = Readout("CHECKS PASSED", 6, "/ 6")',
