@@ -13,6 +13,7 @@ inline constexpr unsigned version_major=0, version_minor=1, version_patch=0;
 inline constexpr std::uint16_t wire_version=1;
 inline constexpr std::size_t max_frame_bytes=8192, max_records=80, max_identity_bytes=64;
 inline constexpr int width=480, height=360;
+inline constexpr int mono_width=128, mono_height=64;
 using Generation=std::uint64_t;
 struct Viewport {int width=spectre::width,height=spectre::height;};
 

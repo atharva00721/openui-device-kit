@@ -50,7 +50,7 @@ last accepted visual tree. It returns an error code, stable detail, and a
 rejected without changing current state. The library does not impose an SSE
 termination policy: the host must only set `END|1` when valid and truly final.
 
-The default 480×360 layout is unchanged. Optional viewports must fit the
+The default 480×360 layout is unchanged. Optional color viewports must fit the
 parent and be within 200–1024 pixels wide and 180–1024 high. Compact flex
 mode scrolls the content and stacks row groups below 300px width. Offscreen
 LVGL pixel and pointer tests cover 320×240 and 240×240, not physical panels.
@@ -84,3 +84,24 @@ receiving stream returns `Busy` without replacing it. The host still owns
 transport integrity and authorization. This is an in-memory replacement,
 not persistent storage, a firmware flash, or a guarantee about delivery of
 an acknowledgment after the new layout is accepted.
+
+## Native 128×64 monochrome preview
+
+Explicitly attach `Viewport{128,64}` to select the three-row monochrome
+layout. It accepts one complete read-only flat Readout frame (banner,
+readout label, value) or one column Stack with status Text and either a
+Readout matching the banner label or a Text value such as `-- cm`. No
+nested widgets, controls, scrolling or partial frames on this profile.
+The renderer measures the three lines in their real LVGL fonts and rejects
+overflow instead of clipping. The mono profile uses black/white styling
+regardless of the color Theme. Normal viewports and USB firmware behavior
+are unchanged.
+
+Run `make deps && make mono`. Then `.build/panel-mono output.ppm < frame.v1`
+renders one final V1 Frame into a real 128×64 LVGL I1 buffer (1,024 bytes
+of pixel bits plus its eight palette bytes) and expands the bits into a
+128×64 black-and-white PPM for viewing. `make mono-check` verifies rendered
+pixels, stable output and explicit rejections. This sample host does not
+speak to an SSD1306/SH1106, access any port, or guarantee the exact size,
+controller, electrical spec or wiring of an unlabeled module.
+

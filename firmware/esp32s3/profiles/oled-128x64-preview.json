@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "id": "oled-128x64-preview",
+  "board": {
+    "hardware_identification": "unverified",
+    "planned_soc": "esp32s3"
+  },
+  "transport": {
+    "kind": "offscreen-do-not-send",
+    "auto_detected": false
+  },
+  "viewport": {
+    "width": 128,
+    "height": 64
+  },
+  "display": {
+    "format": "LVGL I1",
+    "controller": null,
+    "bus": null,
+    "touch": false
+  },
+  "readiness": {
+    "driver": "not-enabled",
+    "physical_validation": "not-performed"
+  }
+}

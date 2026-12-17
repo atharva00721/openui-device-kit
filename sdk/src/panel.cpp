@@ -153,6 +153,35 @@ Result parse(FrameV1 frame, CheckedFrame& out){
   if(out.final&&applies>levels)return {Error::InvalidFrame,"Apply requires a Level",num};
   return {};
 }
+// A tiny three-row semantic layout. No scaling, clipping, nesting or scrolling.
+constexpr int mono_margin=3;
+struct MonoText {
+  std::string heading,status,value;
+};
+bool fits_mono_text(const std::string& line,const lv_font_t* font,int max_height){
+  lv_point_t size{};
+  lv_text_get_size(&size,line.c_str(),font,0,0,mono_width-2*mono_margin,LV_TEXT_FLAG_EXPAND);
+  return visible(line)&&size.x<=mono_width-2*mono_margin&&size.y<=max_height;
+}
+Result mono_text(const CheckedFrame& f,MonoText& t){
+  if(!f.final)return {Error::NotFinal,"128x64 requires a final read-only frame"};
+  if(!f.control.empty())return {Error::NotReadOnly,"128x64 does not support controls"};
+  const auto& rows=f.rows;
+  if(rows.size()==1&&rows[0][0]=="READOUT"){
+    t={f.banner,rows[0][1],rows[0][2]+rows[0][3]};
+  }else if(rows.size()==5&&rows[0][0]=="COMPOSE"&&rows[1][0]=="GROUP"&&
+    rows[1][1]=="Stack"&&rows[1][2]=="column"&&rows[2][0]=="TEXT"&&rows[4][0]=="CLOSE"){
+    if(rows[3][0]=="READOUT"&&rows[3][1]==f.banner)t={f.banner,rows[2][1],rows[3][2]+rows[3][3]};
+    else if(rows[3][0]=="TEXT")t={f.banner,rows[2][1],rows[3][1]};
+    else return {Error::InvalidFrame,"128x64 body must be one Readout matching the heading, or one Text value"};
+  }else{
+    return {Error::InvalidFrame,"128x64 requires one Readout, or a column Stack with status and one value"};
+  }
+  if(!fits_mono_text(t.heading,LV_FONT_DEFAULT,17)||!fits_mono_text(t.status,LV_FONT_DEFAULT,19)||
+      !fits_mono_text(t.value,medium_font(),22))
+    return {Error::Limit,"128x64 heading, status or value does not fit the native font"};
+  return {};
+}
 } // namespace
 
 struct Panel::Impl {
@@ -162,6 +191,8 @@ struct Panel::Impl {
   lv_obj_t* scroll_surface=nullptr;
   Viewport view{};
   Theme theme{};
+  MonoText mono_content{"SPECTRE","WAITING","--"};
+  bool mono() const noexcept {return view.width==mono_width&&view.height==mono_height;}
   bool pending_theme=false;
   bool keep_scroll=false;
   bool compact() const noexcept { return view.width!=W||view.height!=H; }
@@ -356,6 +387,19 @@ int hitCoordinate(int k) const noexcept {
   switch(k){case 0:return a.x1;case 1:return a.x2;case 2:return y;case 3:return x;default:return y;}
 }
 void render(bool theme_only=false){
+  if(mono()){
+    lv_obj_clean(screen);lv_obj_remove_flag(screen,LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_bg_color(screen,color(0x000000),0);
+    const auto& heading=current.empty()?std::string("SPECTRE"):mono_content.heading;
+    const auto& status_text=failed?std::string("STREAM FAILED"):current.empty()?std::string("WAITING"):mono_content.status;
+    const auto& value=current.empty()?std::string("--"):mono_content.value;
+    label(screen,heading,mono_margin,2,0xffffff);
+    box(screen,mono_margin,19,mono_width-2*mono_margin,1,0xffffff,0);
+    label(screen,status_text,mono_margin,23,0xffffff);
+    label(screen,value,mono_margin,42,0xffffff,medium_font());
+    lv_obj_update_layout(screen);
+    return;
+  }
   const auto scroll_y=keep_scroll&&scroll_surface?lv_obj_get_scroll_y(scroll_surface):0;
   const auto small=compact();
   ignore_edit=false;keep_scroll=true;
@@ -420,9 +464,10 @@ Result Panel::attach(lv_obj_t* parent,Viewport viewport){
   if(impl_)detach();
   if(!parent)return {Error::NotAttached,"Expected a valid LVGL parent"};
   lv_obj_update_layout(parent);
-  if(viewport.width<200||viewport.height<180||viewport.width>1024||viewport.height>1024||
+  const bool is_mono=viewport.width==mono_width&&viewport.height==mono_height;
+  if((!is_mono&&(viewport.width<200||viewport.height<180||viewport.width>1024||viewport.height>1024))||
     viewport.width>lv_obj_get_content_width(parent)||viewport.height>lv_obj_get_content_height(parent))
-    return {Error::InvalidViewport,"Viewport must be 200–1024 × 180–1024 and fit the LVGL parent"};
+    return {Error::InvalidViewport,"Viewport must be 128x64 or 200–1024 × 180–1024, and fit the LVGL parent"};
   auto* impl=new(std::nothrow) Impl(*this);
   if(!impl)return {Error::Allocation,"Could not allocate Panel"};
   impl->screen=lv_obj_create(parent);
@@ -482,7 +527,10 @@ Result Panel::submit(Generation token,FrameV1 frame){
   auto result=parse(frame,next);
   if(result&&i.levels.size()>=32&&!next.control.empty()&&!i.levels.count(next.control))
     result={Error::Limit,"Too many distinct Level IDs in this document"};
+  MonoText mono_content;
+  if(result&&i.mono())result=mono_text(next,mono_content);
   if(!result){interrupt(token);return result;}
+  if(i.mono())i.mono_content=std::move(mono_content);
   i.banner=std::move(next.banner);i.current=std::move(next.rows);
   if(next.final)i.phase=Phase::Ready;
   i.replace(next.final);
@@ -498,11 +546,17 @@ Result Panel::replace_read_only(std::string_view id,FrameV1 frame,Generation& to
   if(!r)return r;
   if(!next.final)return {Error::NotFinal,"A layout replacement requires END|1"};
   if(!next.control.empty())return {Error::NotReadOnly,"A layout replacement cannot contain Level or Apply"};
+  MonoText mono_content;
+  if(i.mono()){
+    r=mono_text(next,mono_content);
+    if(!r)return r;
+  }
   if(generation_==std::numeric_limits<Generation>::max())return {Error::Limit,"Generation space exhausted"};
   token=++generation_;
   i.document.assign(id.data(),id.size());
   i.levels.clear();
   i.applied=-1;i.commits=0;i.keep_scroll=false;i.failed=false;i.phase=Phase::Ready;
+  if(i.mono())i.mono_content=std::move(mono_content);
   i.banner=std::move(next.banner);i.current=std::move(next.rows);
   i.replace(true);
   return {};
