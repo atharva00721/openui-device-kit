@@ -112,6 +112,17 @@ export async function playDocument(device, input, onSource, pause, current) {
   }
 }
 
+// Also used before the UI cancels an active run. A bad edit must not
+// release the native pointer, reset progress, or replace a usable panel.
+export function preflightDocument(input) {
+  const program = input.trim().replace(/\r\n?/g, '\n');
+  if (!program) throw Error('Enter a short OpenUI document before streaming.');
+  if (program.length > 8192) throw Error('OpenUI source exceeds 8,192 characters.');
+  if (program.startsWith('```')) throw Error('Paste OpenUI source only, without markdown fences.');
+  decoder()(program, true);
+  return program;
+}
+
 /**
  * Stream an OpenUI document in small chunks into the LVGL panel.
  * Validates the full program before sending RESET/RETRY so parser errors
@@ -129,17 +140,7 @@ export async function streamDocument(device, input, options = {}) {
     pause = ms => new Promise(r => setTimeout(r, ms)),
     current = () => true,
   } = options;
-  const program = input.trim().replace(/\r\n?/g, '\n');
-  if (!program) throw Error('Enter a short OpenUI document before streaming.');
-  if (program.length > 8192) throw Error('Keep OpenUI source under 8,192 characters.');
-  if (program.startsWith('```')) throw Error('Paste OpenUI source only, without markdown fences.');
-  try {
-    decoder()(program, true);
-  } catch (error) {
-    throw Error(error.message === 'Incomplete or invalid OpenUI program'
-      ? 'Invalid or incomplete OpenUI. Check names, quotes, closing brackets, and any missing references.'
-      : error.message);
-  }
+  const program = preflightDocument(input);
 
   device.send(retry ? 'RETRY' : 'RESET');
   const full = program + '\n';

@@ -1,4 +1,4 @@
-import { panel, streamDocument } from './core.mjs';
+import { panel, preflightDocument, streamDocument } from './core.mjs';
 
 const $ = id => document.getElementById(id);
 const screen = $('screen');
@@ -136,9 +136,15 @@ function cancelStream() {
 async function startStream(retry = false) {
   if (!device) return;
   const text = source.value;
-  const trimmed = text.trim().replace(/\r\n?/g, '\n');
-  const nextLinesTotal = trimmed ? trimmed.split('\n').length : 0;
-  const nextBytesTotal = trimmed ? trimmed.length + 1 : 0;
+  let trimmed;
+  try {
+    trimmed = preflightDocument(text);
+  } catch (error) {
+    setDiagnostic(`OpenUI rejected (display unchanged): ${error.message}`, true);
+    return;
+  }
+  const nextLinesTotal = trimmed.split('\n').length;
+  const nextBytesTotal = trimmed.length + 1;
 
   let cutResolve = null;
   const cutPromise = new Promise(resolve => { cutResolve = resolve; });
@@ -186,9 +192,8 @@ async function startStream(retry = false) {
     if (seq !== run) return;
     streaming = false;
     cutCurrent = null;
-    // Keep the previous phase/frame untouched on parser errors.
     phase = device.state().failed ? 'interrupted' : 'ready';
-    setDiagnostic(`Parser error (last good frame preserved): ${error.message}`, true);
+    setDiagnostic(`Stream failed: ${error.message}`, true);
   }
   update();
 }

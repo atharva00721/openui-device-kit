@@ -195,20 +195,25 @@ function parseImageSpec(v){
   return {record:'IMAGE|'+v.alt+'|'+width+'|'+height+'|'+b64,width,height};
 }
 function formatImage(v){return parseImageSpec(v).record;}
-const checkStaticText = (value, limit=64) => {
+const checkStaticText = (value, field, limit=64) => {
   if(typeof value!=='string'||value.length>limit||!value.trim()||safe(value)!==value)
-    throw Error('Use nonempty ASCII text without pipe separators');
+    throw Error(`${field} must be 1 to ${limit} bytes of printable ASCII without pipe separators`);
   return value;
 };
+const nativeNumber = value => Number.isFinite(value)&&(value===0||Math.abs(value)>=minNormal);
+function checkReadout(v){
+  if(!nativeNumber(v.value))
+    throw Error('Readout value must be zero or a finite number with absolute value at least 2.2250738585072014e-308');
+}
 function formatBadge(v){
-  const label=checkStaticText(v.label,32);
+  const label=checkStaticText(v.label,'Badge label',32);
   const tone=v.tone==null?'neutral':v.tone;
   if(typeof tone!=='string'||!badgeTones.has(tone))
     throw Error('Badge tone must be neutral, success, warning, or danger');
   return 'BADGE|'+label+'|'+tone;
 }
 function formatProgress(v){
-  const label=checkStaticText(v.label,64);
+  const label=checkStaticText(v.label,'Progress label');
   const maxVal=v.max==null?100:v.max;
   if(typeof v.value!=='number'||!Number.isFinite(v.value))
     throw Error('Progress value must be a finite number');
@@ -274,25 +279,27 @@ const staticFormatters={Tag:formatTag,TagBlock:formatTagBlock,Callout:formatCall
 // layouts instead of arming a panel whose controls were silently omitted.
 const rowHeight={Readout:57,History:82,Level:68,Apply:41,Divider:12,Badge:30,Progress:48,Image:0,Tag:34,TagBlock:34,Callout:76,CodeBlock:0};
 function validateLayout(title,nodes){
-  if(!safe(title).trim()||!nodes.length)throw Error('Expected a named, non-empty panel');
+  if(!safe(title).trim())throw Error('Panel title must not be empty after conversion to printable ASCII');
+  if(!nodes.length)throw Error('Panel widgets must contain at least one visible component');
   let levels=0,buttons=0,height=77;
   for(const n of nodes){
     if(n?.type!=='element'||n.partial||n.hasDynamicProps||!Object.hasOwn(rowHeight,n.typeName))
-      throw Error('Only static panel widgets are supported');
+      throw Error(`Panel widgets support only complete, static components${n?.typeName?'; check '+n.typeName:''}`);
     if(n.typeName==='Badge')formatBadge(n.props);
     else if(n.typeName==='Progress')formatProgress(n.props);
     else if(n.typeName==='Image')height+=parseImageSpec(n.props).height+8;
     else if(n.typeName==='CodeBlock')height+=parseCodeBlock(n.props).height;
     else if(Object.hasOwn(staticFormatters,n.typeName))staticFormatters[n.typeName](n.props);
-    else if(n.typeName!=='Divider'&&!safe(n.props.label).trim())throw Error('Empty widget label');
+    else if(n.typeName!=='Divider'&&!safe(n.props.label).trim())throw Error(`${n.typeName} label must not be empty after conversion to printable ASCII`);
+    if(n.typeName==='Readout')checkReadout(n.props);
     if(n.typeName==='Level')levels++;
     if(n.typeName==='Apply')buttons++;
     if(n.typeName==='History'&&(!n.props.values?.length||n.props.values.length>18))
-      throw Error('History requires 1 to 18 samples');
+      throw Error('History values must contain 1 to 18 samples');
     height+=rowHeight[n.typeName];
   }
-  if(levels>1||buttons>1||buttons>levels)throw Error('At most one Level and one Apply; Apply requires Level');
-  if(height>360)throw Error('Panel exceeds the 480x360 display');
+  if(levels>1||buttons>1||buttons>levels)throw Error('Panel widgets allow at most one Level and one Apply; Apply requires Level');
+  if(height>360)throw Error('Panel widgets exceed the 480x360 display; reduce the number or height of widgets');
 }
 const groupGap={none:0,xs:4,s:6,m:10,l:14,xl:18};
 const sizeMap={default:0,small:0,'small-heavy':0,medium:0,'medium-heavy':1,large:1,'large-heavy':2};
@@ -357,12 +364,7 @@ function compose(root,done,readSources){
   let count=0,levels=0,applies=0,leaves=0;
   const records=[];
   const require=(test,message)=>{if(!test)throw Error(message);};
-  const staticText=(value,limit=64)=>{
-    require(typeof value==='string'&&value.length<=limit&&value.trim()&&safe(value)===value,
-      'Use nonempty ASCII text without pipe separators');
-    return value;
-  };
-  const countNode=(depth)=>require(depth<=5&&++count<=30,'Layout exceeds 5 levels or 30 widgets');
+  const countNode=(depth)=>require(depth<=5&&++count<=30,'Layout children exceed 5 nested levels or 30 widgets');
   function walk(n,depth,buttonsOnly=false,readOnly=false){
     if(n?.type!=='element'||n.partial){
       if(done)throw Error('Unsupported or incomplete LVGL component');
@@ -376,7 +378,7 @@ function compose(root,done,readSources){
         // The streaming parser may temporarily omit unresolved columns.
         // Publish the entire table in the validated final frame only.
         if(!done)return;
-        require(Array.isArray(v.columns)&&v.columns.length>0&&v.columns.length<=3,'Use a table of 1 to 3 columns');
+        require(Array.isArray(v.columns)&&v.columns.length>0&&v.columns.length<=3,'Table columns must contain 1 to 3 Col widgets');
         require(v.columns.every(c=>c?.type==='element'&&!c.partial),'Expected complete Col widgets');
         const expressionBudget={nodes:0};
         provenance??=readSources();
@@ -387,18 +389,18 @@ function compose(root,done,readSources){
           require(c.typeName==='Col'&&columnIds[index]===c.componentId,'Use only Col widgets in a table');
           const columnSource=provenance.components[c.componentId]?.props;
           require(columnSource?.label,'Missing Col source');
-          const label=staticText(c.props.label,24);
+          const label=checkStaticText(c.props.label,'Col label',24);
           const data=columnSource.data?tableConstants(columnSource.data.expr,provenance.formulas,expressionBudget):[];
-          require(Array.isArray(data)&&data.length<=6,'Use at most 6 cells per column');
+          require(Array.isArray(data)&&data.length<=6,'Col data accepts at most 6 cells');
           const cells=Array.from(data,value=>{
             if(value===null)return '[null]';
             if(typeof value==='boolean')return String(value);
             if(typeof value==='number'){
-              require(Number.isFinite(value),'Table numbers must be finite');
+              require(Number.isFinite(value),'Col data numbers must be finite');
               return Object.is(value,-0)?'-0':String(value);
             }
-            require(typeof value==='string','Table cells must be string, finite number, boolean, or null');
-            require(safe(value)===value,'Table strings must be printable ASCII without pipe separators');
+            require(typeof value==='string','Col data cells must be strings, finite numbers, booleans, or null');
+            require(safe(value)===value,'Col data strings must be at most 64 bytes of printable ASCII without pipe separators');
             return JSON.stringify(value);
           });
           return {label,cells};
@@ -424,7 +426,7 @@ function compose(root,done,readSources){
           leaves++;
           for(const c of columns){
             countNode(depth+2);
-            const text=staticText(c.label+': '+(c.cells[index]??'[not supplied]'));
+            const text=checkStaticText(c.label+': '+(c.cells[index]??'[not supplied]'),'Col label plus displayed cell');
             records.push('TEXT|'+text+'|0');
             leaves++;
           }
@@ -435,27 +437,27 @@ function compose(root,done,readSources){
       }
       case 'Col': throw Error('A Col must be inside Table');
       case 'Metric': case 'Stat': {
-        require(!n.hasDynamicProps,'Reactive metrics are not supported');
+        require(!n.hasDynamicProps,`${n.typeName} value does not support reactive bindings`);
         let value=v.value;
         if(typeof value==='string'){
           require(value.length<=32&&/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(value),
-            'Stat needs a finite number or decimal text');
+            'Stat value needs a finite number or decimal text of at most 32 bytes');
           const nonzero=/[1-9]/.test(value.split(/[eE]/,1)[0]);
           value=Number(value);
           require(value!==0||!nonzero,'Stat value underflows the native readout');
         }
         // The host's decimal parser rejects subnormal numbers. Reject here
         // rather than producing wire that the embedded renderer can't load.
-        require(Number.isFinite(value)&&(value===0||Math.abs(value)>=2.2250738585072014e-308),
-          'Metric or Stat needs a finite number supported by the native readout');
-        records.push('READOUT|'+staticText(v.label)+'|'+(Object.is(value,-0)?'-0':String(value))+'|');
+        require(nativeNumber(value),
+          `${n.typeName} value must be zero or a finite number with absolute value at least 2.2250738585072014e-308`);
+        records.push('READOUT|'+checkStaticText(v.label,n.typeName+' label')+'|'+(Object.is(value,-0)?'-0':String(value))+'|');
         break;
       }
       case 'ListBlock': {
-        require(!n.hasDynamicProps,'Reactive lists are not supported');
-        require(!v.variant||v.variant==='number','Only numbered, read-only lists are supported');
-        require(Array.isArray(v.items)&&v.items.length<=6,'Use a list of 1 to 6 items');
-        if(done)require(v.items.length>0,'Use a list of 1 to 6 items');
+        require(!n.hasDynamicProps,'ListBlock items do not support reactive bindings');
+        require(!v.variant||v.variant==='number','ListBlock variant supports only numbered, read-only lists (number)');
+        require(Array.isArray(v.items)&&v.items.length<=6,'ListBlock items must contain 1 to 6 ListItem widgets');
+        if(done)require(v.items.length>0,'ListBlock items must contain 1 to 6 ListItem widgets');
         records.push('GROUP|Stack|column|'+(v.size==='small'?4:6)+'|');
         let idx=0;
         for(const item of v.items){
@@ -465,16 +467,16 @@ function compose(root,done,readSources){
           }
           require(item.typeName==='ListItem'&&!item.hasDynamicProps,'Use only static ListItem widgets in a list');
           const p=item.props;
-          require(p.image==null&&p.actionLabel==null&&p.action==null,'List images and actions are not supported');
+          require(p.image==null&&p.actionLabel==null&&p.action==null,'ListItem image, actionLabel, and action are not supported');
           const prefix=String(++idx)+'. ';
           countNode(depth+1);
           records.push('GROUP|Card|column|4|ghost');
           countNode(depth+2);
-          records.push('TEXT|'+prefix+staticText(p.title,64-prefix.length)+'|1');
+          records.push('TEXT|'+prefix+checkStaticText(p.title,'ListItem title',64-prefix.length)+'|1');
           leaves++;
           if(p.subtitle!=null){
             countNode(depth+2);
-            records.push('TEXT|'+staticText(p.subtitle)+'|0');
+            records.push('TEXT|'+checkStaticText(p.subtitle,'ListItem subtitle')+'|0');
             leaves++;
           }
           records.push('CLOSE');
@@ -487,11 +489,11 @@ function compose(root,done,readSources){
         if(n.typeName==='Card'&&typeof v.children==='string'){
           require(!n.hasDynamicProps,'Reactive cards are not supported');
           require(Array.isArray(v.variant)&&v.direction==null&&v.gap==null,
-            'Titled Card takes only a title and children');
-          if(done)require(v.variant.length>0,'Empty titled Card');
+            'Titled Card expects title and children only (no direction or gap)');
+          if(done)require(v.variant.length>0,'Card children must contain at least one widget');
           records.push('GROUP|Card|column|8|outline');
           countNode(depth+1);
-          records.push('TEXT|'+staticText(v.children)+'|1');
+          records.push('TEXT|'+checkStaticText(v.children,'Card title')+'|1');
           leaves++;
           for(const child of v.variant)walk(child,depth+1,false,true);
           records.push('CLOSE');
@@ -499,30 +501,30 @@ function compose(root,done,readSources){
         }
         if(n.typeName==='Stack'&&depth>0)require(v.title==null,'Only the root Stack can have a display title');
         const children=n.typeName==='Buttons'?v.buttons:v.children;
-        require(Array.isArray(children),'Expected layout children');
-        if(done)require(children.length>0,'Empty layout group');
+        require(Array.isArray(children),`${n.typeName} ${n.typeName==='Buttons'?'buttons':'children'} must be an array of widgets`);
+        if(done)require(children.length>0,`${n.typeName} ${n.typeName==='Buttons'?'buttons':'children'} must contain at least one widget`);
         const variant=n.typeName==='Card'&&v.variant!=null?v.variant:'';
-        require(variant===''||(typeof variant==='string'&&Object.hasOwn(cardVariants,variant)),'Unsupported Card variant');
+        require(variant===''||(typeof variant==='string'&&Object.hasOwn(cardVariants,variant)),'Card variant must be default, outline, ghost, card, sunk, or clear');
         records.push('GROUP|'+n.typeName+'|'+(v.direction==='row'?'row':'column')+'|'+(groupGap[v.gap]??8)+'|'+(cardVariants[variant]??''));
         for(const c of children)walk(c,depth+1,n.typeName==='Buttons',readOnly);
         records.push('CLOSE');
         return;
       }
       case 'Button': {
-        if(v.variant!=null)require(buttonVariants.has(v.variant),'Unsupported Button variant');
-        require(!v.type||v.type==='button','Only ordinary Button type is supported');
-        require(!v.size||['s','m','l','sm','md','lg'].includes(v.size),'Unsupported Button size');
-        require(!v.action||(!readOnly&&modelAction(v.action)),'Only the local @ApplyLevel() action is supported in interactive panels');
-        require(safe(v.label).trim(),'Empty button label');
+        if(v.variant!=null)require(buttonVariants.has(v.variant),'Button variant must be primary, secondary, tertiary, outline, or ghost');
+        require(!v.type||v.type==='button','Button type must be button; other types are not supported');
+        require(!v.size||['s','m','l','sm','md','lg'].includes(v.size),'Button size must be s, m, l, sm, md, or lg');
+        require(!v.action||(!readOnly&&modelAction(v.action)),'Button action supports only local @ApplyLevel() in interactive panels');
+        require(safe(v.label).trim(),'Button label must not be empty after conversion to printable ASCII');
         if(v.action){applies++;records.push('APPLY|'+safe(v.label));}
         else records.push('INERT|'+safe(v.label));
         break;
       }
       default: {
-        require(!n.hasDynamicProps,'Reactive bindings are not supported');
+        require(!n.hasDynamicProps,`${n.typeName} fields do not support reactive bindings`);
         switch(n.typeName){
           case 'CardHeader':
-            records.push('TEXT|'+staticText(v.title)+'|1');
+            records.push('TEXT|'+checkStaticText(v.title,'CardHeader title')+'|1');
             break;
           case 'Divider':
             records.push('DIVIDER');
@@ -542,20 +544,23 @@ function compose(root,done,readSources){
             records.push(staticFormatters[n.typeName](v));
             break;
           case 'Text':
-            records.push('TEXT|'+staticText(v.text)+'|'+(v.variant==='heading'?1:0));
+            records.push('TEXT|'+checkStaticText(v.text,'Text text')+'|'+(v.variant==='heading'?1:0));
             break;
           case 'TextContent':
-            require(safe(v.text).trim(),'Empty text');
-            require(!v.size||Object.hasOwn(sizeMap,v.size),'Unsupported TextContent size');
+            require(safe(v.text).trim(),'TextContent text must not be empty after conversion to printable ASCII');
+            require(!v.size||Object.hasOwn(sizeMap,v.size),'TextContent size must be default, small, small-heavy, medium, medium-heavy, large, or large-heavy');
             records.push('TEXT|'+safe(v.text)+'|'+(sizeMap[v.size]??0));
             break;
           case 'Readout': case 'History': case 'Level': case 'Apply':
-            require(safe(v.label).trim(),'Empty widget label');
+            require(safe(v.label).trim(),`${n.typeName} label must not be empty after conversion to printable ASCII`);
             require(!readOnly||!(n.typeName==='Level'||n.typeName==='Apply'),'Titled Cards are read-only');
-            if(n.typeName==='History')require(v.values?.length>0&&v.values.length<=18,'History requires 1 to 18 samples');
+            if(n.typeName==='History')require(v.values?.length>0&&v.values.length<=18,'History values must contain 1 to 18 samples');
             if(n.typeName==='Level')levels++;
             if(n.typeName==='Apply')applies++;
-            records.push(widgetRecord(n));
+            if(n.typeName==='Readout'&&done)checkReadout(v);
+            const record=widgetRecord(n);
+            if(record==null)return;
+            records.push(record);
             break;
           default: throw Error('Unknown LVGL component: '+n.typeName);
         }
@@ -576,17 +581,18 @@ function compose(root,done,readSources){
     require(leaves>0,'Expected a visible widget');
     require(levels<=1&&applies<=levels,'At most one Level and one Apply; Apply requires Level');
   }
-  const title=cardRoot?'OPENUI CARD':root.props.title==null?'SPECTRE DESK':staticText(root.props.title);
-  require(title.trim(),'Empty Stack display title');
+  const title=cardRoot?'OPENUI CARD':root.props.title==null?'SPECTRE DESK':checkStaticText(root.props.title,'Stack title');
   const frame=['BEGIN|'+title,'COMPOSE',...records,'END|'+Number(done)].join('\n')+'\n';
-  if(done)require(frame.length<=maxFrameBytes,`Frame exceeds ${maxFrameBytes} bytes`);
+  if(done)require(frame.length<=maxFrameBytes,`${root.typeName} native frame exceeds ${maxFrameBytes} bytes; reduce widget count or inline image data`);
   return frame;
 }
 
 function widgetRecord(n){
   const v=n.props;
   switch(n.typeName){
-    case 'Readout': return 'READOUT|'+safe(v.label)+'|'+safe(v.value)+'|'+safe(v.unit);
+    case 'Readout':
+      if(!nativeNumber(v.value))return null;
+      return 'READOUT|'+safe(v.label)+'|'+String(v.value)+'|'+safe(v.unit);
     case 'History': return 'HISTORY|'+safe(v.label)+'|'+(Array.isArray(v.values)?v.values.slice(0,18).map(percent).join('|'):'');
     case 'Level': return 'LEVEL|'+safe(n.componentId??n.statementId??v.label)+'|'+safe(v.label)+'|'+percent(v.initial);
     case 'Apply': return 'APPLY|'+safe(v.label);
@@ -603,14 +609,30 @@ export function decoder(){
   const p=createStreamingParser(library.toJSONSchema(),'Panel');
   const q=createStreamingParser(stackLibrary.toJSONSchema(),'Stack');
   return (source,done=false)=>{
-    const composedRoot=/(?:^|\r?\n)\s*root\s*=\s*(Stack|Card)\s*\(/.exec(source)?.[1];
+    const namedRoot=/(?:^|\r?\n)\s*root\s*=\s*([A-Za-z_][A-Za-z_0-9]*)\s*\(/.exec(source)?.[1];
+    const composedRoot=namedRoot==='Stack'||namedRoot==='Card'?namedRoot:null;
     const parsed=(composedRoot?q:p).set(source,done);
     const {root,meta,stateDeclarations,queryStatements,mutationStatements}=parsed;
-    if(!root || root.typeName!==(composedRoot??'Panel')) {if(done)throw Error('Missing Panel, Stack, or Card root');return null;}
-    if(done&&(meta.unresolved?.length||meta.errors?.length||meta.incomplete)){const e=meta.errors?.[0];throw Error('Incomplete or invalid OpenUI program'+(e?.message?': '+(e.component?e.component+' ':'')+e.message:''));}
+    if(done){
+      if(namedRoot&&!['Panel','Stack','Card'].includes(namedRoot))
+        throw Error(`Missing Panel, Stack, or Card root: root uses unsupported component "${namedRoot}"`);
+      if(queryStatements?.length)throw Error('Query statements are not supported; use static values');
+      if(mutationStatements?.length)throw Error('Mutation statements are not supported; use static values');
+      const state=Object.keys(stateDeclarations??{})[0];
+      if(state)throw Error(`State declaration "${state}" is not supported; use a static value`);
+      const e=meta.errors?.[0];
+      if(e?.code==='unknown-component')
+        throw Error(`Unsupported OpenUI component "${e.component}"${e.statementId?` in "${e.statementId}"`:''}`);
+      if(e?.message)throw Error(`Invalid OpenUI: ${e.component?e.component+' ':''}${e.message}`);
+      if(meta.incomplete)throw Error('Incomplete OpenUI source: check for a missing quote, bracket, or parenthesis');
+      if(meta.unresolved?.length)
+        throw Error(`Unresolved OpenUI reference "${meta.unresolved[0]}"; define it or correct its name`);
+    }
+    if(!root||root.typeName!==(composedRoot??'Panel')){
+      if(done)throw Error('Missing Panel, Stack, or Card root: define it with root = Component(...)');
+      return null;
+    }
     if(composedRoot){
-      if(done&&(Object.keys(stateDeclarations??{}).length||queryStatements?.length||mutationStatements?.length))
-        throw Error('State, queries and mutations are not supported');
       try{return compose(root,done,()=>dataSources(parsed));}catch(error){if(done)throw error;return null;}
     }
     const nodes=Array.isArray(root.props.widgets)?root.props.widgets:[];
@@ -620,7 +642,7 @@ export function decoder(){
       const rec=widgetRecord(n);
       return rec?[rec]:[];
     }),'END|'+Number(done)].join('\n')+'\n';
-    if(done&&frame.length>maxFrameBytes)throw Error(`Frame exceeds ${maxFrameBytes} bytes`);
+    if(done&&frame.length>maxFrameBytes)throw Error(`${root.typeName} native frame exceeds ${maxFrameBytes} bytes; reduce widget count or inline image data`);
     return frame;
   };
 }
