@@ -84,3 +84,66 @@ test('Form and Image remain unsupported in the published Card shape and as roots
     assert.throws(()=>decoder()('root = '+widget+'\n',true));
   }
 });
+
+test('Divider, Badge, and Progress emit valid frames inside Card, Stack, and Panel',()=>{
+  const card=decoder()([
+    'root = Card([h, d, b1, b2, b3, b4, p1, p2, p3])',
+    'h = CardHeader("Build status")',
+    'd = Divider()',
+    'b1 = Badge("Default")',
+    'b2 = Badge("Ready", "success")',
+    'b3 = Badge("Slow", "warning")',
+    'b4 = Badge("Error", "danger")',
+    'p1 = Progress("Tests", 75)',
+    'p2 = Progress("Over", 150, 100)',
+    'p3 = Progress("Under", -10, 50)'
+  ].join('\n'),true);
+  assert.match(card,/TEXT\|Build status\|1\nDIVIDER\nBADGE\|Default\|neutral\nBADGE\|Ready\|success\nBADGE\|Slow\|warning\nBADGE\|Error\|danger\nPROGRESS\|Tests\|75\|100\nPROGRESS\|Over\|100\|100\nPROGRESS\|Under\|0\|50\nCLOSE\nCLOSE\nEND\|1\n$/);
+
+  const stack=decoder()('root = Stack([Card([Divider(), Badge("OK", "success"), Progress("Steps", 3, 5)])])',true);
+  assert.match(stack,/GROUP\|Card\|column\|8\|\nDIVIDER\nBADGE\|OK\|success\nPROGRESS\|Steps\|3\|5\nCLOSE/);
+
+  const panel=decoder()('root = Panel("Status", [Divider(), Badge("Warm", "warning"), Progress("Load", 40)])',true);
+  assert.match(panel,/^BEGIN\|Status\nDIVIDER\nBADGE\|Warm\|warning\nPROGRESS\|Load\|40\|100\nEND\|1\n$/);
+});
+
+test('Divider, Badge, and Progress reject invalid arguments and unknown components still throw',()=>{
+  for(const source of [
+    'root = Card([Divider("extra")])',
+    'root = Card([Badge("")])',
+    'root = Card([Badge("   ")])',
+    'root = Card([Badge("'+('a'.repeat(33))+'")])',
+    'root = Card([Badge("Pipe|bad", "neutral")])',
+    'root = Card([Badge("Bad tone", "info")])',
+    'root = Card([Progress("", 50)])',
+    'root = Card([Progress("Neg max", 50, -10)])',
+    'root = Card([Progress("Zero max", 50, 0)])',
+    'root = Card([Progress("NaN value", "not-a-number")])',
+    'root = Card([Progress("NaN max", 50, "not-a-number")])',
+    'root = Panel("P", [Badge("'+('x'.repeat(33))+'")])',
+    'root = Panel("P", [Progress("Bad", 50, -5)])',
+    'root = Card([UnknownWidget("nope")])'
+  ]) assert.throws(()=>decoder()(source,true),`Expected throw for: ${source}`);
+});
+
+test('streaming partial frames with Divider, Badge, and Progress never crash',()=>{
+  const doc=readFileSync(new URL('./examples/components.oui',import.meta.url),'utf8');
+  const parse=decoder();
+  for(let i=1;i<doc.length;i++){
+    const out=parse(doc.slice(0,i),false);
+    if(out!==null) assert.match(out,/END\|0\n$/);
+  }
+  const final=parse(doc,true);
+  assert.match(final,/DIVIDER\n/);
+  assert.match(final,/BADGE\|/);
+  assert.match(final,/PROGRESS\|/);
+  assert.match(final,/END\|1\n$/);
+
+  const panelDoc='root = Panel("Stream", [d, b, p])\nd = Divider()\nb = Badge("Live", "success")\np = Progress("Sync", 64, 100)\n';
+  const parsePanel=decoder();
+  for(let i=1;i<panelDoc.length;i++){
+    const out=parsePanel(panelDoc.slice(0,i),false);
+    if(out!==null) assert.match(out,/END\|0\n$/);
+  }
+  assert.match(parsePanel(panelDoc,true),/DIVIDER\nBADGE\|Live\|success\nPROGRESS\|Sync\|64\|100\nEND\|1\n$/);
+});

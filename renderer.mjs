@@ -7,10 +7,20 @@ const readout = widget('Readout','A large numerical readout with a unit',{label:
 const spark = widget('History','Recent percentage values for a bar chart',{label:z.string(),values:z.array(z.number())});
 const slider = widget('Level','A local interactive percentage control',{label:z.string(),initial:z.number()});
 const button = widget('Apply','Commit the selected level locally',{label:z.string()});
+const divider = widget('Divider','A horizontal divider line',{});
+const badge = widget('Badge','A small read-only status pill badge',{
+  label:z.string(),
+  tone:z.enum(['neutral','success','warning','danger']).optional()
+});
+const progress = widget('Progress','A read-only labeled progress bar',{
+  label:z.string(),
+  value:z.number(),
+  max:z.number().optional()
+});
 export const library = createLibrary({id:'spectre-lvgl',root:'Panel',components:[
   widget('Panel','An LVGL panel made of a short vertical list of native widgets',{
-    title:z.string(), widgets:z.array(z.union([readout.ref,spark.ref,slider.ref,button.ref]))
-  }),readout,spark,slider,button
+    title:z.string(), widgets:z.array(z.union([readout.ref,spark.ref,slider.ref,button.ref,divider.ref,badge.ref,progress.ref]))
+  }),readout,spark,slider,button,divider,badge,progress
 ]});
 export const demoProgram = [
   'root = Panel("WORKBENCH AIR", [metric, control, chart, action])',
@@ -60,7 +70,7 @@ const compatButton=widget('Button','Button with an optional local simulator acti
 });
 const applyLevel=defineAction({name:'ApplyLevel',description:'Commit the current simulator level only',params:z.object({})});
 export const stackLibrary=createLibrary({
-  id:'spectre-lvgl-stack',root:'Stack',components:[stack,card,cardHeader,text,fixtureText,listBlock,listItem,table,column,metric,stat,buttons,compatButton,readout,spark,slider,button],
+  id:'spectre-lvgl-stack',root:'Stack',components:[stack,card,cardHeader,text,fixtureText,listBlock,listItem,table,column,metric,stat,divider,badge,progress,buttons,compatButton,readout,spark,slider,button],
   actions:[applyLevel]
 });
 
@@ -95,16 +105,44 @@ export const layoutPrograms=Object.freeze({
 const safe = value=>String(value??'').replace(/[^ -~]/g,' ').replaceAll('|',' ').slice(0,64);
 const percent = n=>Number.isFinite(n)?Math.max(0,Math.min(100,Math.round(n))):0;
 
+const badgeTones = new Set(['neutral','success','warning','danger']);
+const minNormal = 2.2250738585072014e-308;
+const checkStaticText = (value, limit=64) => {
+  if(typeof value!=='string'||value.length>limit||!value.trim()||safe(value)!==value)
+    throw Error('Use nonempty ASCII text without pipe separators');
+  return value;
+};
+function formatBadge(v){
+  const label=checkStaticText(v.label,32);
+  const tone=v.tone==null?'neutral':v.tone;
+  if(typeof tone!=='string'||!badgeTones.has(tone))
+    throw Error('Badge tone must be neutral, success, warning, or danger');
+  return 'BADGE|'+label+'|'+tone;
+}
+function formatProgress(v){
+  const label=checkStaticText(v.label,64);
+  const maxVal=v.max==null?100:v.max;
+  if(typeof v.value!=='number'||!Number.isFinite(v.value))
+    throw Error('Progress value must be a finite number');
+  if(typeof maxVal!=='number'||!Number.isFinite(maxVal)||maxVal<minNormal)
+    throw Error('Progress max must be a positive finite number');
+  let clamped=Math.max(0,Math.min(maxVal,v.value));
+  if(clamped<minNormal)clamped=0;
+  return 'PROGRESS|'+label+'|'+String(clamped)+'|'+String(maxVal);
+}
+
 // Row footprints include spacing in panel.cpp. Reject unsupported final
 // layouts instead of arming a panel whose controls were silently omitted.
-const rowHeight={Readout:57,History:82,Level:68,Apply:41};
+const rowHeight={Readout:57,History:82,Level:68,Apply:41,Divider:12,Badge:30,Progress:48};
 function validateLayout(title,nodes){
   if(!safe(title).trim()||!nodes.length)throw Error('Expected a named, non-empty panel');
   let levels=0,buttons=0,height=77;
   for(const n of nodes){
     if(n?.type!=='element'||n.partial||n.hasDynamicProps||!Object.hasOwn(rowHeight,n.typeName))
       throw Error('Only static panel widgets are supported');
-    if(!safe(n.props.label).trim())throw Error('Empty widget label');
+    if(n.typeName==='Badge')formatBadge(n.props);
+    else if(n.typeName==='Progress')formatProgress(n.props);
+    else if(n.typeName!=='Divider'&&!safe(n.props.label).trim())throw Error('Empty widget label');
     if(n.typeName==='Level')levels++;
     if(n.typeName==='Apply')buttons++;
     if(n.typeName==='History'&&(!n.props.values?.length||n.props.values.length>18))
@@ -344,6 +382,15 @@ function compose(root,done,readSources){
           case 'CardHeader':
             records.push('TEXT|'+staticText(v.title)+'|1');
             break;
+          case 'Divider':
+            records.push('DIVIDER');
+            break;
+          case 'Badge':
+            records.push(formatBadge(v));
+            break;
+          case 'Progress':
+            records.push(formatProgress(v));
+            break;
           case 'Text':
             records.push('TEXT|'+staticText(v.text)+'|'+(v.variant==='heading'?1:0));
             break;
@@ -391,6 +438,9 @@ function widgetRecord(n){
     case 'History': return 'HISTORY|'+safe(v.label)+'|'+(Array.isArray(v.values)?v.values.slice(0,18).map(percent).join('|'):'');
     case 'Level': return 'LEVEL|'+safe(n.componentId??n.statementId??v.label)+'|'+safe(v.label)+'|'+percent(v.initial);
     case 'Apply': return 'APPLY|'+safe(v.label);
+    case 'Divider': return 'DIVIDER';
+    case 'Badge': try{return formatBadge(v);}catch{return null;}
+    case 'Progress': try{return formatProgress(v);}catch{return null;}
   }
 }
 

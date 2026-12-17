@@ -45,7 +45,7 @@ bool integer(const std::string& s,unsigned max){
   for(char c:s){if(c<'0'||c>'9')return false;n=n*10+unsigned(c-'0');}
   return n<=max;
 }
-bool decimal(const std::string& s){
+bool decimal_value(const std::string& s,double& out){
   if(s.empty()||s.size()>32)return false;
   for(char c:s)if(!(c>='0'&&c<='9')&&c!='.'&&c!='+'&&c!='-'&&c!='e'&&c!='E')return false;
   char* end=nullptr;
@@ -54,8 +54,10 @@ bool decimal(const std::string& s){
   errno=0;const double d=std::strtod(s.c_str(),&end);
   const bool okay=errno==0 && std::isfinite(d) && end==s.c_str()+s.size();
   errno=saved_errno;
+  if(okay)out=d;
   return okay;
 }
+bool decimal(const std::string& s){double d=0;return decimal_value(s,d);}
 Row split(std::string_view line){
   Row fields;size_t start=0;
   for(;;){
@@ -124,26 +126,42 @@ Result parse(FrameV1 frame, CheckedFrame& out){
       if(groups.size()>5||++nodes>30)return fail("Layout exceeds tree bounds",Error::Limit);
       if(groups.back()=="Buttons"&&f[0]!="APPLY"&&f[0]!="INERT")return fail("Buttons only accepts button records");
     }
-    if(f.size()<2||!visible(f[1]))return fail("Missing widget label");
-    if(f[0]=="READOUT"){
-      if(f.size()!=4||!decimal(f[2]))return fail("READOUT needs a finite number and unit field");
-      y+=57;
-    }else if(f[0]=="HISTORY"){
-      if(f.size()<3||f.size()>20)return fail("HISTORY needs 1–18 samples");
-      for(size_t i=2;i<f.size();i++)if(!integer(f[i],100))return fail("HISTORY samples must be integers 0–100");
-      y+=82;
-    }else if(f[0]=="LEVEL"){
-      if(f.size()!=4||!identity(f[1])||!visible(f[2])||!integer(f[3],100))return fail("LEVEL needs a stable ID, label and value 0–100");
-      if(++levels>1)return fail("Only one Level per snapshot");
-      out.control=f[1];y+=68;
-    }else if(f[0]=="APPLY"){
-      if(f.size()!=2||++applies>1)return fail("Only one Apply per snapshot");
-      y+=41;
-    }else if(f[0]=="TEXT"){
-      if(!composed||f.size()!=3||!integer(f[2],2))return fail("TEXT needs Compose and a font index 0–2");
-    }else if(f[0]=="INERT"){
-      if(!composed||f.size()!=2)return fail("INERT requires Compose");
-    }else return fail("Unknown widget record");
+    if(f[0]=="DIVIDER"){
+      if(f.size()!=1)return fail("DIVIDER takes no fields");
+      y+=12;
+    }else{
+      if(f.size()<2||!visible(f[1]))return fail("Missing widget label");
+      if(f[0]=="READOUT"){
+        if(f.size()!=4||!decimal(f[2]))return fail("READOUT needs a finite number and unit field");
+        y+=57;
+      }else if(f[0]=="HISTORY"){
+        if(f.size()<3||f.size()>20)return fail("HISTORY needs 1–18 samples");
+        for(size_t i=2;i<f.size();i++)if(!integer(f[i],100))return fail("HISTORY samples must be integers 0–100");
+        y+=82;
+      }else if(f[0]=="LEVEL"){
+        if(f.size()!=4||!identity(f[1])||!visible(f[2])||!integer(f[3],100))return fail("LEVEL needs a stable ID, label and value 0–100");
+        if(++levels>1)return fail("Only one Level per snapshot");
+        out.control=f[1];y+=68;
+      }else if(f[0]=="APPLY"){
+        if(f.size()!=2||++applies>1)return fail("Only one Apply per snapshot");
+        y+=41;
+      }else if(f[0]=="TEXT"){
+        if(!composed||f.size()!=3||!integer(f[2],2))return fail("TEXT needs Compose and a font index 0–2");
+      }else if(f[0]=="INERT"){
+        if(!composed||f.size()!=2)return fail("INERT requires Compose");
+      }else if(f[0]=="BADGE"){
+        if(f.size()!=3||f[1].size()>32||
+          (f[2]!="neutral"&&f[2]!="success"&&f[2]!="warning"&&f[2]!="danger"))
+          return fail("BADGE needs a 1-32 byte label and tone (neutral, success, warning, danger)");
+        y+=30;
+      }else if(f[0]=="PROGRESS"){
+        double val=0,max_val=0;
+        if(f.size()!=4||!decimal_value(f[2],val)||!decimal_value(f[3],max_val)||
+          val<0.0||max_val<=0.0||val>max_val)
+          return fail("PROGRESS needs a label, finite value 0..max, and positive max");
+        y+=48;
+      }else return fail("Unknown widget record");
+    }
     if(!composed&&y>H)return fail("Panel height exceeds 360 pixels",Error::Limit);
     ++leaves;out.rows.push_back(std::move(f));
   }
@@ -298,6 +316,36 @@ static lv_obj_t* plain(lv_obj_t* p){
 static void text_width(lv_obj_t* o,int width){
   lv_obj_set_width(o,width);lv_label_set_long_mode(o,LV_LABEL_LONG_DOT);
 }
+static void badge_colors(const Theme& theme,const std::string& tone,unsigned& bg,unsigned& fg) noexcept{
+  if(tone=="success"){bg=0x1f5c3a;fg=0xd6f5e3;}
+  else if(tone=="warning"){bg=0x6b4f15;fg=0xfef3c7;}
+  else if(tone=="danger"){bg=0x7a2424;fg=0xfee2e2;}
+  else {bg=theme.inactive;fg=theme.text;}
+}
+static void style_badge(lv_obj_t* o,unsigned bg,int max_w){
+  lv_obj_set_style_bg_color(o,color(bg),0);
+  lv_obj_set_style_bg_opa(o,LV_OPA_COVER,0);
+  lv_obj_set_style_radius(o,LV_RADIUS_CIRCLE,0);
+  lv_obj_set_style_pad_hor(o,10,0);
+  lv_obj_set_style_pad_ver(o,3,0);
+  lv_obj_set_style_max_width(o,max_w,0);
+  lv_label_set_long_mode(o,LV_LABEL_LONG_DOT);
+}
+void build_progress_bar(lv_obj_t* o,const Row& f,int x,int y,int w) const{
+  const double val=std::strtod(f[2].c_str(),nullptr);
+  const double max_val=std::strtod(f[3].c_str(),nullptr);
+  const double ratio=max_val>0.0?std::clamp(val/max_val,0.0,1.0):0.0;
+  const int permille=static_cast<int>(std::lround(ratio*1000.0));
+  auto* bar=lv_bar_create(o);lv_obj_remove_flag(bar,LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_set_pos(bar,x,y);lv_obj_set_size(bar,w,8);
+  lv_bar_set_range(bar,0,1000);lv_bar_set_value(bar,permille,LV_ANIM_OFF);
+  lv_obj_set_style_bg_color(bar,color(theme.inactive),LV_PART_MAIN);
+  lv_obj_set_style_bg_opa(bar,LV_OPA_COVER,LV_PART_MAIN);
+  lv_obj_set_style_bg_color(bar,color(theme.accent),LV_PART_INDICATOR);
+  lv_obj_set_style_bg_opa(bar,LV_OPA_COVER,LV_PART_INDICATOR);
+  lv_obj_set_style_radius(bar,4,LV_PART_MAIN);
+  lv_obj_set_style_radius(bar,4,LV_PART_INDICATOR);
+}
 void composed(lv_obj_t* screen,bool has_groups,int scroll_y){
   const auto small=compact();
   const int margin=small?10:22,top=small?54:76,bottom=small?8:10;
@@ -333,6 +381,23 @@ void composed(lv_obj_t* screen,bool has_groups,int scroll_y){
     }else if(f[0]=="TEXT"&&f.size()==3){
       const auto* font=content_font(f[2]);
       auto* o=label(p,f[1],0,0,theme.text,font);child_width(o,row);lv_label_set_long_mode(o,LV_LABEL_LONG_WRAP);
+    }else if(f[0]=="DIVIDER"&&f.size()==1){
+      auto* o=plain(p);child_width(o,row);lv_obj_set_height(o,1);
+      lv_obj_set_style_bg_color(o,color(theme.border),0);
+      lv_obj_set_style_bg_opa(o,LV_OPA_COVER,0);
+    }else if(f[0]=="BADGE"&&f.size()==3){
+      unsigned bg=0,fg=0;badge_colors(theme,f[2],bg,fg);
+      auto* o=label(p,f[1],0,0,fg);
+      style_badge(o,bg,lv_pct(100));
+    }else if(f[0]=="PROGRESS"&&f.size()==4){
+      auto* o=plain(p);child_width(o,row);lv_obj_set_height(o,36);
+      const double val=std::strtod(f[2].c_str(),nullptr);
+      const double max_val=std::strtod(f[3].c_str(),nullptr);
+      const int pct=max_val>0.0?static_cast<int>(std::lround(std::clamp(val/max_val,0.0,1.0)*100.0)):0;
+      auto* title=label(o,f[1],0,1,theme.label);text_width(title,lv_pct(75));
+      auto* pct_lbl=label(o,std::to_string(pct)+"%",0,0,theme.muted);
+      lv_obj_align(pct_lbl,LV_ALIGN_TOP_RIGHT,0,1);
+      build_progress_bar(o,f,0,22,lv_pct(100));
     }else if(f[0]=="READOUT"&&f.size()==4){
       auto* o=plain(p);child_width(o,row);lv_obj_set_height(o,46);
       auto* title=label(o,f[1],0,1,theme.muted);text_width(title,lv_pct(100));
@@ -450,6 +515,24 @@ void render(bool theme_only=false){
       auto* txt=label(o,failed?"Apply locked":ready?f[1]:"Waiting for stream",0,0,ready?theme.on_accent:theme.label);
       focus_ring(o);lv_obj_center(txt);if(!ready)lv_obj_add_state(o,LV_STATE_DISABLED);
       apply_control=o;lv_obj_add_event_cb(o,on_apply,LV_EVENT_CLICKED,this);y+=41;
+    }else if(f[0]=="DIVIDER"&&f.size()==1&&y+8<H){
+      box(screen,22,y+4,436,1,theme.border,0);
+      y+=12;
+    }else if(f[0]=="BADGE"&&f.size()==3&&y+26<H){
+      unsigned bg=0,fg=0;badge_colors(theme,f[2],bg,fg);
+      auto* o=label(screen,f[1],22,y+2,fg);
+      style_badge(o,bg,436);
+      y+=30;
+    }else if(f[0]=="PROGRESS"&&f.size()==4&&y+44<H){
+      auto* o=box(screen,22,y,436,40,theme.card,theme.card_radius);
+      const double val=std::strtod(f[2].c_str(),nullptr);
+      const double max_val=std::strtod(f[3].c_str(),nullptr);
+      const int pct=max_val>0.0?static_cast<int>(std::lround(std::clamp(val/max_val,0.0,1.0)*100.0)):0;
+      auto* title=label(o,f[1],14,5,theme.label);text_width(title,350);
+      auto* pct_lbl=label(o,std::to_string(pct)+"%",0,0,theme.muted);
+      lv_obj_align(pct_lbl,LV_ALIGN_TOP_RIGHT,-14,5);
+      build_progress_bar(o,f,14,25,408);
+      y+=48;
     }
   }
   lv_obj_update_layout(screen);
