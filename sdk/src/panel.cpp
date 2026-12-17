@@ -161,6 +161,8 @@ struct Panel::Impl {
   lv_obj_t* screen=nullptr;
   lv_obj_t* scroll_surface=nullptr;
   Viewport view{};
+  Theme theme{};
+  bool pending_theme=false;
   bool keep_scroll=false;
   bool compact() const noexcept { return view.width!=W||view.height!=H; }
   bool press=false,ready=false,pending_render=false,pending_ready=false,failed=false,ignore_edit=false;
@@ -179,13 +181,49 @@ struct Panel::Impl {
     else {ready=enable;render();}
   }
 static lv_color_t color(unsigned v){return lv_color_hex(v);}
-static lv_obj_t* label(lv_obj_t* p,const std::string& s,int x,int y,unsigned c=0xeaf2f8,const lv_font_t* font=LV_FONT_DEFAULT){
+static lv_obj_t* label(lv_obj_t* p,const std::string& s,int x,int y,unsigned c,const lv_font_t* font=LV_FONT_DEFAULT){
   auto* o=lv_label_create(p);lv_label_set_text(o,s.c_str());lv_obj_set_pos(o,x,y);
   lv_obj_set_style_text_color(o,color(c),0);lv_obj_set_style_text_font(o,font,0);return o;
 }
 static lv_obj_t* box(lv_obj_t* p,int x,int y,int w,int h,unsigned c,int radius){
   auto* o=lv_obj_create(p);lv_obj_remove_style_all(o);lv_obj_set_pos(o,x,y);lv_obj_set_size(o,w,h);
   lv_obj_set_style_bg_color(o,color(c),0);lv_obj_set_style_bg_opa(o,LV_OPA_COVER,0);lv_obj_set_style_radius(o,radius,0);return o;
+}
+bool editorial() const noexcept {return theme.type==TypeScale::Editorial;}
+const lv_font_t* title_font() const noexcept {
+  return editorial()||compact()?medium_font():large_font();
+}
+const lv_font_t* content_font(const std::string& size) const noexcept {
+  return size=="2"?(editorial()?medium_font():large_font()):
+    size=="1"&&!editorial()?medium_font():LV_FONT_DEFAULT;
+}
+void focus_ring(lv_obj_t* o) const {
+  if(!editorial())return;
+  lv_obj_set_style_outline_color(o,color(theme.accent),LV_STATE_FOCUS_KEY);
+  lv_obj_set_style_outline_width(o,2,LV_STATE_FOCUS_KEY);
+  lv_obj_set_style_outline_pad(o,2,LV_STATE_FOCUS_KEY);
+}
+void style_control(lv_obj_t* o) const {
+  lv_obj_set_style_bg_color(o,color(theme.accent),LV_PART_INDICATOR);
+  lv_obj_set_style_bg_color(o,color(theme.accent),LV_PART_KNOB);
+  if(editorial())lv_obj_set_style_bg_color(o,color(theme.inactive),LV_PART_MAIN);
+  focus_ring(o);
+}
+void plot(lv_obj_t* chart,const Row& f) const {
+  lv_obj_set_style_bg_opa(chart,LV_OPA_TRANSP,0);lv_obj_set_style_border_width(chart,0,0);
+  lv_obj_set_style_pad_all(chart,0,0);lv_chart_set_div_line_count(chart,0,0);
+  // LVGL 9.4's line renderer assumes at least two points.
+  const bool trace=theme.history_style==HistoryStyle::Line&&f.size()>3;
+  lv_chart_set_type(chart,trace?LV_CHART_TYPE_LINE:LV_CHART_TYPE_BAR);
+  lv_chart_set_point_count(chart,static_cast<uint32_t>(f.size()-2));
+  if(trace){
+    lv_obj_set_style_width(chart,0,LV_PART_INDICATOR);
+    lv_obj_set_style_height(chart,0,LV_PART_INDICATOR);
+    lv_obj_set_style_line_width(chart,2,LV_PART_ITEMS);
+  }
+  lv_chart_set_range(chart,LV_CHART_AXIS_PRIMARY_Y,0,100);
+  auto* series=lv_chart_add_series(chart,color(theme.history),LV_CHART_AXIS_PRIMARY_Y);
+  for(size_t j=2;j<f.size();j++)lv_chart_set_next_value(chart,series,std::atoi(f[j].c_str()));
 }
 static void on_surface_delete(lv_event_t* e) noexcept{
   auto& self=*static_cast<Impl*>(lv_event_get_user_data(e));
@@ -249,56 +287,51 @@ void composed(lv_obj_t* screen,bool has_groups,int scroll_y){
       if(f[1]=="Card"){
         lv_obj_set_style_pad_all(o,9,0);
         if(f[4]!="ghost"){
-          lv_obj_set_style_bg_color(o,color(0x1c2837),0);
+          lv_obj_set_style_bg_color(o,color(theme.card),0);
           lv_obj_set_style_bg_opa(o,LV_OPA_COVER,0);
         }
         if(f[4]=="outline"){
-          lv_obj_set_style_border_color(o,color(0x344659),0);
+          lv_obj_set_style_border_color(o,color(theme.border),0);
           lv_obj_set_style_border_width(o,1,0);
         }
-        lv_obj_set_style_radius(o,10,0);
+        lv_obj_set_style_radius(o,theme.card_radius,0);
       }
       flex(o,child_row,gap);parents.emplace_back(o,child_row);
     }else if(f[0]=="CLOSE"&&parents.size()>1){
       parents.pop_back();
     }else if(f[0]=="TEXT"&&f.size()==3){
-      const auto* font=f[2]=="2"?large_font():f[2]=="1"?medium_font():LV_FONT_DEFAULT;
-      auto* o=label(p,f[1],0,0,0xeaf2f8,font);child_width(o,row);lv_label_set_long_mode(o,LV_LABEL_LONG_WRAP);
+      const auto* font=content_font(f[2]);
+      auto* o=label(p,f[1],0,0,theme.text,font);child_width(o,row);lv_label_set_long_mode(o,LV_LABEL_LONG_WRAP);
     }else if(f[0]=="READOUT"&&f.size()==4){
       auto* o=plain(p);child_width(o,row);lv_obj_set_height(o,46);
-      auto* title=label(o,f[1],0,1,0x9eb2c6);text_width(title,lv_pct(100));
-      auto* val=label(o,f[2]+f[3],0,18,0xeaf2f8,medium_font());text_width(val,lv_pct(100));
+      auto* title=label(o,f[1],0,1,theme.muted);text_width(title,lv_pct(100));
+      auto* val=label(o,f[2]+f[3],0,18,theme.text,medium_font());text_width(val,lv_pct(100));
     }else if(f[0]=="LEVEL"&&f.size()==4&&!control){
       auto* o=plain(p);child_width(o,row);lv_obj_set_height(o,48);
       current_level=f[1];const int initial=std::clamp(std::atoi(f[3].c_str()),0,100);
       auto [iter,inserted]=levels.try_emplace(current_level,LevelState{initial,false});
       if(!inserted&&!iter->second.touched)iter->second.value=initial;
-      auto* title=label(o,f[2],2,2,0xa8bdd1);text_width(title,lv_pct(75));
-      level_label=label(o,std::to_string(iter->second.value)+"%",0,0,0x7deac7);
+      auto* title=label(o,f[2],2,2,theme.label);text_width(title,lv_pct(75));
+      level_label=label(o,std::to_string(iter->second.value)+"%",0,0,theme.accent);
       lv_obj_align(level_label,LV_ALIGN_TOP_RIGHT,-3,2);
       control=lv_slider_create(o);lv_obj_set_size(control,lv_pct(93),9);
       lv_obj_align(control,LV_ALIGN_BOTTOM_MID,0,-10);
       lv_slider_set_range(control,0,100);lv_slider_set_value(control,iter->second.value,LV_ANIM_OFF);
-      lv_obj_set_style_bg_color(control,color(0x7deac7),LV_PART_INDICATOR);
-      lv_obj_set_style_bg_color(control,color(0x7deac7),LV_PART_KNOB);
+      style_control(control);
       lv_obj_add_event_cb(control,on_level,LV_EVENT_VALUE_CHANGED,this);
     }else if(f[0]=="HISTORY"&&f.size()>2){
       auto* o=plain(p);child_width(o,row);lv_obj_set_height(o,58);
-      auto* title=label(o,f[1],2,1,0xa8bdd1);text_width(title,lv_pct(100));
+      auto* title=label(o,f[1],2,1,theme.label);text_width(title,lv_pct(100));
       auto* chart=lv_chart_create(o);lv_obj_set_pos(chart,0,19);lv_obj_set_size(chart,lv_pct(100),36);
-      lv_obj_set_style_bg_opa(chart,LV_OPA_TRANSP,0);lv_obj_set_style_border_width(chart,0,0);
-      lv_obj_set_style_pad_all(chart,0,0);lv_chart_set_div_line_count(chart,0,0);
-      lv_chart_set_type(chart,LV_CHART_TYPE_BAR);lv_chart_set_point_count(chart,(uint32_t)f.size()-2);
-      lv_chart_set_range(chart,LV_CHART_AXIS_PRIMARY_Y,0,100);
-      auto* series=lv_chart_add_series(chart,color(0x7deac7),LV_CHART_AXIS_PRIMARY_Y);
-      for(size_t j=2;j<f.size();j++)lv_chart_set_next_value(chart,series,std::clamp(std::atoi(f[j].c_str()),0,100));
+      plot(chart,f);
     }else if((f[0]=="APPLY"||f[0]=="INERT")&&f.size()==2){
       const bool is_apply=f[0]=="APPLY"&&!apply_control;
       const bool active=is_apply&&ready;
       auto* o=lv_button_create(p);child_width(o,row);lv_obj_set_height(o,34);
-      lv_obj_set_style_bg_color(o,color(active?0x7deac7:0x2c3c4d),0);
+      lv_obj_set_style_bg_color(o,color(active?theme.accent:theme.inactive),0);
       lv_obj_set_style_pad_hor(o,8,0);
-      auto* txt=label(o,is_apply&&!ready?(failed?"Apply locked":"Waiting for stream"):f[1],0,0,active?0x101723:0xa8bdd1);
+      auto* txt=label(o,is_apply&&!ready?(failed?"Apply locked":"Waiting for stream"):f[1],0,0,active?theme.on_accent:theme.label);
+      focus_ring(o);
       text_width(txt,lv_pct(100));lv_obj_set_style_text_align(txt,LV_TEXT_ALIGN_CENTER,0);
       lv_obj_center(txt);if(!active)lv_obj_add_state(o,LV_STATE_DISABLED);
       if(is_apply){apply_control=o;lv_obj_add_event_cb(o,on_apply,LV_EVENT_CLICKED,this);}
@@ -322,61 +355,56 @@ int hitCoordinate(int k) const noexcept {
   }
   switch(k){case 0:return a.x1;case 1:return a.x2;case 2:return y;case 3:return x;default:return y;}
 }
-void render(){
+void render(bool theme_only=false){
   const auto scroll_y=keep_scroll&&scroll_surface?lv_obj_get_scroll_y(scroll_surface):0;
   const auto small=compact();
   ignore_edit=false;keep_scroll=true;
   lv_obj_clean(screen);lv_obj_remove_flag(screen,LV_OBJ_FLAG_SCROLLABLE);
-  lv_obj_set_style_bg_color(screen,color(0x101723),0);
+  lv_obj_set_style_bg_color(screen,color(theme.surface),0);
   scroll_surface=control=level_label=status=apply_control=nullptr;current_level.clear();
-  const char* status_text=failed?"STREAM FAILED":ready?"STREAM COMPLETE":"RECEIVING OPENUI";
+  const std::string status_text=failed?"STREAM FAILED":applied>=0?"APPLIED "+std::to_string(applied)+"%":
+    ready?"STREAM COMPLETE":"RECEIVING OPENUI";
   if(small){
-    label(screen,"SPECTRE",10,8,0x7deac7);
-    status=label(screen,status_text,76,8,failed?0xff9a84:0x92a4b8);
+    label(screen,"SPECTRE",10,8,theme.accent);
+    status=label(screen,status_text,76,8,failed?theme.failure:theme.status);
     text_width(status,view.width-86);
-    auto* heading=label(screen,banner,10,27,0xecf4fb,medium_font());
+    auto* heading=label(screen,banner,10,27,theme.heading,title_font());
     text_width(heading,view.width-20);
   }else{
-    label(screen,"SPECTRE / OPENUI ON LVGL",22,15,0x7deac7);
-    status=label(screen,status_text,305,15,failed?0xff9a84:0x92a4b8);
-    auto* heading=label(screen,banner,21,36,0xecf4fb,large_font());text_width(heading,438);
+    label(screen,editorial()?"SPECTRE / OPENUI":"SPECTRE / OPENUI ON LVGL",22,15,theme.accent);
+    status=label(screen,status_text,305,15,failed?theme.failure:theme.status);
+    auto* heading=label(screen,banner,21,editorial()?41:36,theme.heading,title_font());text_width(heading,438);
   }
   const bool has_groups=!current.empty()&&!current[0].empty()&&current[0][0]=="COMPOSE";
   if(small||has_groups){
-    composed(screen,has_groups,small?scroll_y:0);lv_obj_update_layout(screen);return;
+    composed(screen,has_groups,small||theme_only?scroll_y:0);lv_obj_update_layout(screen);return;
   }
   int y=77;
   for(const auto& f:current){
     if(f[0]=="READOUT"&&f.size()==4&&y+54<H){
-      auto* o=box(screen,22,y,436,49,0x1c2837,10);
-      label(o,f[1],13,16,0x9eb2c6);label(o,f[2]+f[3],324,7,0xeaf2f8,large_font()); y+=57;
+      auto* o=box(screen,22,y,436,49,theme.card,theme.card_radius);
+      label(o,f[1],13,16,theme.muted);label(o,f[2]+f[3],324,editorial()?14:7,theme.text,editorial()?medium_font():large_font()); y+=57;
     }else if(f[0]=="LEVEL"&&f.size()==4&&!control&&y+64<H){
-      auto* o=box(screen,22,y,436,60,0x1c2837,10);
+      auto* o=box(screen,22,y,436,60,theme.card,theme.card_radius);
       current_level=f[1];int initial=std::atoi(f[3].c_str());
       auto [iter,inserted]=levels.try_emplace(current_level,LevelState{initial,false});
       if(!inserted&&!iter->second.touched) iter->second.value=initial;
-      label(o,f[2],14,7,0xa8bdd1);level_label=label(o,std::to_string(iter->second.value)+"%",378,7,0x7deac7);
+      label(o,f[2],14,7,theme.label);level_label=label(o,std::to_string(iter->second.value)+"%",378,7,theme.accent);
       control=lv_slider_create(o);lv_obj_set_pos(control,17,34);lv_obj_set_size(control,400,9);
       lv_slider_set_range(control,0,100);lv_slider_set_value(control,iter->second.value,LV_ANIM_OFF);
-      lv_obj_set_style_bg_color(control,color(0x7deac7),LV_PART_INDICATOR);
-      lv_obj_set_style_bg_color(control,color(0x7deac7),LV_PART_KNOB);
+      style_control(control);
       lv_obj_add_event_cb(control,on_level,LV_EVENT_VALUE_CHANGED,this);y+=68;
     }else if(f[0]=="HISTORY"&&f.size()>2&&y+78<H){
-      auto* o=box(screen,22,y,436,74,0x1c2837,10);
-      label(o,f[1],14,6,0xa8bdd1);
+      auto* o=box(screen,22,y,436,74,theme.card,theme.card_radius);
+      label(o,f[1],14,6,theme.label);
       auto* chart=lv_chart_create(o);lv_obj_set_pos(chart,14,24);lv_obj_set_size(chart,408,42);
-      lv_obj_set_style_bg_opa(chart,LV_OPA_TRANSP,0);lv_obj_set_style_border_width(chart,0,0);
-      lv_obj_set_style_pad_all(chart,0,0);lv_chart_set_div_line_count(chart,0,0);
-      lv_chart_set_type(chart,LV_CHART_TYPE_BAR);lv_chart_set_point_count(chart,(uint32_t)f.size()-2);
-      lv_chart_set_range(chart,LV_CHART_AXIS_PRIMARY_Y,0,100);
-      auto* series=lv_chart_add_series(chart,color(0x7deac7),LV_CHART_AXIS_PRIMARY_Y);
-      for(size_t j=2;j<f.size();j++)lv_chart_set_next_value(chart,series,std::atoi(f[j].c_str()));
+      plot(chart,f);
       y+=82;
     }else if(f[0]=="APPLY"&&f.size()==2&&y+34<H){
       auto* o=lv_button_create(screen);lv_obj_set_pos(o,22,y);lv_obj_set_size(o,436,34);
-      lv_obj_set_style_bg_color(o,color(ready?0x7deac7:0x2c3c4d),0);
-      auto* txt=label(o,failed?"Apply locked":ready?f[1]:"Waiting for stream",0,0,ready?0x101723:0xa8bdd1);
-      lv_obj_center(txt);if(!ready)lv_obj_add_state(o,LV_STATE_DISABLED);
+      lv_obj_set_style_bg_color(o,color(ready?theme.accent:theme.inactive),0);
+      auto* txt=label(o,failed?"Apply locked":ready?f[1]:"Waiting for stream",0,0,ready?theme.on_accent:theme.label);
+      focus_ring(o);lv_obj_center(txt);if(!ready)lv_obj_add_state(o,LV_STATE_DISABLED);
       apply_control=o;lv_obj_add_event_cb(o,on_apply,LV_EVENT_CLICKED,this);y+=41;
     }
   }
@@ -414,6 +442,20 @@ void Panel::detach() noexcept{
   if(!impl_)return;
   if(impl_->screen)lv_obj_delete(impl_->screen);
   delete impl_;impl_=nullptr;
+}
+Result Panel::set_theme(Theme theme){
+  if(!impl_||!impl_->screen)return {Error::NotAttached,"Attach before choosing a theme"};
+  const auto rgb=theme.surface|theme.card|theme.border|theme.heading|theme.text|theme.muted|
+    theme.label|theme.status|theme.failure|theme.accent|theme.on_accent|theme.history|theme.inactive;
+  if(rgb>0xffffff||theme.card_radius>24||
+    (theme.type!=TypeScale::Classic&&theme.type!=TypeScale::Editorial)||
+    (theme.history_style!=HistoryStyle::Bars&&theme.history_style!=HistoryStyle::Line))
+    return {Error::InvalidTheme,"Expected RGB24 colors, supported type/chart style and radius 0–24"};
+  auto& i=*impl_;
+  i.theme=theme;
+  if(i.press)i.pending_theme=true;
+  else i.render(true);
+  return {};
 }
 void Panel::on_action(ActionCallback callback,void* context) noexcept{callback_=callback;context_=context;}
 Result Panel::begin(std::string_view id,Start mode,Generation& token){
@@ -458,7 +500,11 @@ Result Panel::interrupt(Generation token){
 void Panel::pointer_active(bool down){
   if(!impl_||!impl_->screen)return;
   auto& i=*impl_;i.press=down;
-  if(!down&&i.pending_render){i.pending_render=false;i.ready=i.pending_ready;i.render();}
+  if(!down&&(i.pending_render||i.pending_theme)){
+    const bool theme_only=!i.pending_render;
+    if(i.pending_render)i.ready=i.pending_ready;
+    i.pending_render=i.pending_theme=false;i.render(theme_only);
+  }
 }
 State Panel::state() const noexcept{
   if(!impl_||!impl_->screen)return {};

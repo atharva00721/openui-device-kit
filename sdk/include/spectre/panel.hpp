@@ -16,9 +16,24 @@ inline constexpr int width=480, height=360;
 using Generation=std::uint64_t;
 struct Viewport {int width=spectre::width,height=spectre::height;};
 
+enum class TypeScale : std::uint8_t { Classic, Editorial };
+enum class HistoryStyle : std::uint8_t { Bars, Line };
+
+// Host-only RGB24 design tokens. Incoming documents cannot choose a palette.
+// The default reproduces the original Spectre appearance.
+struct Theme {
+  std::uint32_t surface=0x101723, card=0x1c2837, border=0x344659;
+  std::uint32_t heading=0xecf4fb, text=0xeaf2f8, muted=0x9eb2c6, label=0xa8bdd1;
+  std::uint32_t status=0x92a4b8, failure=0xff9a84;
+  std::uint32_t accent=0x7deac7, on_accent=0x101723, history=0x7deac7, inactive=0x2c3c4d;
+  TypeScale type=TypeScale::Classic;
+  HistoryStyle history_style=HistoryStyle::Bars;
+  std::uint8_t card_radius=10;
+};
+
 enum class Error : std::uint8_t {
   Ok, Allocation, AlreadyAttached, NotAttached, InvalidIdentity, WrongRetry,
-  StaleGeneration, StreamClosed, UnsupportedVersion, InvalidFrame, Limit, InvalidViewport
+  StaleGeneration, StreamClosed, UnsupportedVersion, InvalidFrame, Limit, InvalidViewport, InvalidTheme
 };
 
 struct Result {
@@ -66,6 +81,9 @@ public:
   // Coordinates are LVGL display coordinates. The surface is not scaled.
   Result attach(lv_obj_t* parent,Viewport viewport);
   void detach() noexcept;
+  // Visual-only; defer repaint until any active pointer gesture is released.
+  // Attach first. The host supplies a contrast-checked palette.
+  Result set_theme(Theme theme);
   void on_action(ActionCallback callback,void* context=nullptr) noexcept;
   Result begin(std::string_view document_id, Start mode, Generation& token);
   Result submit(Generation token, FrameV1 frame);
