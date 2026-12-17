@@ -1,0 +1,4 @@
+root = Card("SERVICE HANDOFF", [summary, labels, command])
+summary = TextContent("Load the reference panel before checking the sensor.", "small")
+labels = TagBlock(["Local preview", "Sample data"], "sm")
+command = CodeBlock("sh", "npm start -- examples/station-status.oui")

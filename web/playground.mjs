@@ -1,4 +1,5 @@
 import { panel, preflightDocument, streamDocument } from './core.mjs';
+import { EXAMPLES } from './playground-examples.mjs';
 
 const $ = id => document.getElementById(id);
 const screen = $('screen');
@@ -15,28 +16,6 @@ const eventLog = $('eventLog');
 const speeds = new Map([['slow', 0.5], ['normal', 1], ['fast', 2]]);
 const pauseAtSpeed = ms => delay(ms / (speeds.get(speed.value) ?? 1));
 const delay = ms => new Promise(r => setTimeout(r, ms));
-
-const EXAMPLES = {
-  'ship-it': {
-    label: 'ship-it.oui',
-    source: [
-      'root = Card([h, s, b])',
-      'h = CardHeader("All green")',
-      's = Stat("Tests", "188")',
-      'b = Button("Ship it")',
-    ].join('\n'),
-  },
-  'renderer-judge': {
-    label: 'renderer-judge/stream.oui',
-    source: [
-      'root = Panel("WORKBENCH AIR", [metric, control, action, chart])',
-      'metric = Readout("AIRFLOW", 42, "%")',
-      'control = Level("Target airflow", 42)',
-      'action = Apply("Apply to simulator")',
-      'chart = History("RECENT READINGS", [17, 26, 28, 48, 56, 67, 63, 78])',
-    ].join('\n'),
-  },
-};
 
 let device = null;
 let seq = 0;
@@ -290,7 +269,17 @@ function failBoot(error) {
 }
 
 async function boot() {
-  if (!source.value.trim()) source.value = EXAMPLES['ship-it'].source;
+  const gallery = $('exampleGallery');
+  for (const [key, item] of Object.entries(EXAMPLES)) {
+    if (key !== 'ship-it' && key !== 'renderer-judge') gallery.append(new Option(item.label, key));
+  }
+  const requested = new URLSearchParams(window.location.search).get('example');
+  if (requested !== null && Object.hasOwn(EXAMPLES, requested)) {
+    picker.value = requested;
+    source.value = EXAMPLES[requested].source;
+  } else if (!source.value.trim()) {
+    source.value = EXAMPLES['ship-it'].source;
+  }
   const response = await fetch(new URL('../panel.wasm', import.meta.url));
   if (!response.ok) throw Error(`WASM HTTP ${response.status}`);
   device = await panel(await response.arrayBuffer());
@@ -352,9 +341,8 @@ async function boot() {
   retryBtn.onclick = () => startStream(true);
 
   picker.onchange = () => {
-    const chosen = EXAMPLES[picker.value];
-    if (!chosen) return;
-    source.value = chosen.source;
+    if (!Object.hasOwn(EXAMPLES, picker.value)) return;
+    source.value = EXAMPLES[picker.value].source;
     startStream(false);
   };
 

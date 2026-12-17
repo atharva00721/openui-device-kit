@@ -1,0 +1,7 @@
+root = Stack([notice, controls, note], "column", "s", "BENCH FAN SETTINGS")
+notice = Tag("SIMULATOR ONLY", "gray")
+controls = Card([speed, actions], "outline")
+speed = Level("Target fan speed", 42)
+actions = Buttons([commit])
+commit = Button("Apply local setting", @ApplyLevel(), "primary")
+note = TextContent("The setting stays in this preview.", "small")

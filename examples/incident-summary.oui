@@ -1,0 +1,5 @@
+root = Stack([event, checks], "column", "s", "SENSOR INCIDENT")
+event = Callout("warning", "Pressure sample is stale", "Last update 6 min ago. Check the reader first.")
+checks = Table([signal, value])
+signal = Col("Signal", ["Reader", "Last sample", "Escalation"])
+value = Col("Value", ["Offline", "68 PSI", "Workshop desk"])

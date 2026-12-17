@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "test": "npm run test:renderer && npm run test:attention && node --test exhibits/exhibits.test.mjs playground.test.mjs",
-    "test:renderer": "node smoke.mjs && node playground-smoke.mjs",
+    "test:renderer": "node smoke.mjs && node playground-smoke.mjs && node playground-examples-smoke.mjs",
     "test:attention": "node --test attention/queue.test.mjs && node attention/wasm-smoke.mjs"
   },
   "dependencies": {

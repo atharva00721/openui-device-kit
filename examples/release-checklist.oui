@@ -1,0 +1,7 @@
+root = Card("RELEASE CHECKLIST", [state, progress, checks])
+state = Tag("Ready for review", "green")
+progress = Progress("Checks complete", 2, 3)
+checks = ListBlock([tests, preview, approve], "number", "small")
+tests = ListItem("Native smoke checks", "Passed")
+preview = ListItem("Browser preview", "Passed")
+approve = ListItem("Maintainer sign-off", "Pending")

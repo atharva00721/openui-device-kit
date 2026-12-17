@@ -14,7 +14,7 @@
     "live.mjs",
     "tools/renderer-judge/desktop.mjs",
     "tools/renderer-judge/stream.mjs",
-    "examples/ship-it.oui",
+    "examples/*.oui",
     "examples/renderer-judge/stream.oui",
     "panel.cpp",
     "Makefile",

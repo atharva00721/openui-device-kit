@@ -19,6 +19,8 @@ on:
       - 'sdk/examples/**'
       - 'tools/spectre-usb/**'
       - 'bin/**'
+      - 'examples/*.oui'
+      - 'examples/renderer-judge/*.oui'
       - 'tools/renderer-judge/**'
       - '*.mjs'
       - 'package*.json'

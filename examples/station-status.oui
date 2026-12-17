@@ -1,0 +1,8 @@
+root = Stack([online, columns, trend], "column", "s", "WORKSHOP STATUS")
+online = Tag("Online", "green")
+columns = Stack([air, motor], "row", "s")
+air = Card([pressure], "outline")
+pressure = Readout("AIR PRESSURE", 68, " PSI")
+motor = Card([temp], "outline")
+temp = Readout("MOTOR TEMP", 42, " C")
+trend = History("PRESSURE TREND", [59, 65, 67, 71, 70, 68])

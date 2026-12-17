@@ -10,6 +10,8 @@ on:
       - 'sdk/src/**'
       - 'lv_conf.h'
       - 'web/**'
+      - 'examples/*.oui'
+      - 'examples/renderer-judge/*.oui'
       - 'sdk/hosts/**'
       - 'renderer.mjs'
       - 'live.mjs'

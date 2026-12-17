@@ -87,7 +87,8 @@ test('playground page has required controls, prefilled ship-it.oui, and strict C
   const html = readFileSync(playgroundHtmlPath, 'utf8');
   const js = readFileSync(playgroundJsPath, 'utf8');
   const shipIt = readFileSync(resolve(repoRoot, 'examples/ship-it.oui'), 'utf8').trim();
-  const judgeStream = readFileSync(resolve(repoRoot, 'examples/renderer-judge/stream.oui'), 'utf8').trim();
+  const catalog = readFileSync(resolve(webDir, 'playground-examples.mjs'), 'utf8');
+  const bundle = readFileSync(resolve(webDir, 'bundle.sh'), 'utf8');
 
   assert.ok(html.includes('<canvas width="480" height="360" id="screen"'), 'Expected 480x360 LVGL canvas');
   assert.ok(html.includes(shipIt), 'Expected textarea to be prefilled with examples/ship-it.oui');
@@ -97,13 +98,12 @@ test('playground page has required controls, prefilled ship-it.oui, and strict C
   assert.ok(html.includes('>Cut stream</button>'), 'Expected Cut stream button');
   assert.ok(html.includes('>Retry</button>'), 'Expected Retry button');
 
-  // Ensure both example files match playground.mjs fixtures verbatim.
-  for (const line of shipIt.split('\n')) {
-    assert.ok(js.includes(line), `Expected ship-it.oui line in playground.mjs: ${line}`);
-  }
-  for (const line of judgeStream.split('\n')) {
-    assert.ok(js.includes(line), `Expected renderer-judge/stream.oui line in playground.mjs: ${line}`);
-  }
+  // Direct .oui imports keep the editor and CLI on the exact same sources.
+  assert.ok(js.includes("from './playground-examples.mjs'"), 'Playground must use the shared catalog');
+  assert.ok(catalog.includes("from '../examples/ship-it.oui'"), 'Catalog must import the judge sample');
+  assert.ok(catalog.includes("from '../examples/renderer-judge/stream.oui'"), 'Catalog must import the recovery fixture');
+  assert.match(bundle, /--loader:\.oui=text playground\.mjs/, 'Build must embed the sources without fetches');
+  assert.match(html, /<optgroup id="exampleGallery" label="More native examples">/, 'Expected dedicated gallery options');
 
   // CSP compliance: no inline <script> or <style>, no external fetch URLs.
   assert.doesNotMatch(html, /<style[\s>]/i, 'Inline <style> violates site CSP');
