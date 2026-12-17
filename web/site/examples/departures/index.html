@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#14161d">
+<meta name="description" content="Replay a read-only timetable update without replacing the confirmed board until the stream completes.">
+<title>Departures · Spectre Panel</title>
+<link rel="icon" href="/mark.svg">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/examples/exhibits.css">
+<script type="module" src="/examples/app.js"></script>
+</head>
+<body class="recovery-site exhibit-site" data-exhibit="departure">
+<div class="shell">
+<header>
+  <a class="brand" href="/" aria-label="Spectre Panel home"><img width="22" height="22" alt="" src="/mark.svg">Spectre<span>Panel</span></a>
+  <nav aria-label="Site navigation"><a href="/examples/" >Examples</a><a href="/components/">Components</a><a href="/examples/recovery/">Recovery Lab</a></nav>
+</header>
+<main id="exhibit-main">
+<section class="exhibit-intro" aria-labelledby="exhibit-title">
+ <a class="back-link" href="/examples/">← All examples</a>
+ <div class="eyebrow">02 / READ-ONLY FEED</div>
+ <h1 id="exhibit-title">Departures</h1>
+ <p>Watch a fictional timetable change. New rows replace the last confirmed board only after the local stream finishes.</p>
+</section>
+<div class="exhibit-grid">
+ <section class="display-zone" aria-label="Native departures board">
+  <div class="display-caption"><span>TERMINAL A</span><span>Sample timetable</span></div>
+  <div class="exhibit-monitor board-monitor"><canvas width="480" height="360" id="exhibitScreen" role="img" aria-label="Native LVGL timetable. The same confirmed rows are in the accessible table below.">Native departures board. See the accessible timetable below.</canvas></div>
+  <div class="display-caption bottom"><span>480 × 360 · LVGL</span><span>Read-only view</span></div>
+ </section>
+ <section class="experiment" aria-labelledby="controls-title">
+  <div class="eyebrow">THREE SNAPSHOTS / SAMPLE FEED</div>
+  <h2 id="controls-title">Replay a service update</h2>
+  <p>A service is delayed, then a later service starts boarding. You control when the next sample arrives.</p>
+  <dl class="experiment-numbers">
+    <div><dt>Confirmed at</dt><dd id="clock">—</dd></div>
+    <div><dt>Snapshot</dt><dd id="snapshotCount">—</dd></div>
+  </dl>
+  <div class="replay-choices"><button class="primary" id="advanceFeed" type="button" disabled>Replay next update</button><button id="resetFeed" type="button" disabled>Reset board</button></div>
+  <p id="result" class="experiment-status" role="status">Starting the local display…</p>
+ </section>
+</div>
+<section class="schedule" aria-labelledby="table-heading">
+ <h2 id="table-heading">Confirmed timetable</h2>
+ <table><caption>Fictional terminal schedule, not live transit data</caption><thead><tr><th scope="col">Time</th><th scope="col">Destination</th><th scope="col">Status</th></tr></thead><tbody id="departureRows"></tbody></table>
+</section>
+<noscript><p>Enable JavaScript to run the local WebAssembly example.</p></noscript>
+<footer><span>Native LVGL in your browser. Synthetic data. No accounts connected.</span><a href="/licenses.txt">Licenses</a></footer>
+</main>
+</div>
+</body>
+</html>

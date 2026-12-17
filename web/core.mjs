@@ -25,6 +25,11 @@ export async function panel(bytes) {
   const point = (x,y,down) => send('POINTER|'+Math.round(x)+'|'+Math.round(y)+'|'+Number(down));
   const slider=()=>host.readState(6)<0?null:{left:host.readState(6),right:host.readState(7),y:host.readState(8)};
   const action=()=>host.readState(9)<0?null:{x:host.readState(9),y:host.readState(10)};
+  function theme(id) {
+    if(typeof host.theme!=='function')return false;
+    if(host.theme(id)!==0)throw Error('Unable to set the display palette');
+    return true;
+  }
   function tick(ms, rgba) {
     if (!host.tick(ms)) return false;
     const pixels = new Uint16Array(host.memory.buffer, host.fb(), 480 * 360);
@@ -37,7 +42,7 @@ export async function panel(bytes) {
     }
     return true;
   }
-  return { send, state, point, tick, slider, action };
+  return { send, state, point, tick, slider, action, theme };
 }
 
 // The same streaming decoder as desktop mode; the operator chooses when the fixture disconnects.

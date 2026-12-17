@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#14161d">
+<meta name="description" content="Try real LVGL chart updates and a local alarm limit on synthetic pressure readings.">
+<title>Pump Bench · Spectre Panel</title>
+<link rel="icon" href="/mark.svg">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/examples/exhibits.css">
+<script type="module" src="/examples/app.js"></script>
+</head>
+<body class="recovery-site exhibit-site" data-exhibit="pump">
+<div class="shell">
+<header>
+  <a class="brand" href="/" aria-label="Spectre Panel home"><img width="22" height="22" alt="" src="/mark.svg">Spectre<span>Panel</span></a>
+  <nav aria-label="Site navigation"><a href="/examples/" >Examples</a><a href="/components/">Components</a><a href="/examples/recovery/">Recovery Lab</a></nav>
+</header>
+<main id="exhibit-main">
+<section class="exhibit-intro" aria-labelledby="exhibit-title">
+ <a class="back-link" href="/examples/">← All examples</a>
+ <div class="eyebrow">01 / INTERACTIVE CONTROL</div>
+ <h1 id="exhibit-title">Pump Bench</h1>
+ <p>Replay three pressure scenarios. Change the alarm limit on the display or with the slider, then save it locally.</p>
+</section>
+<div class="exhibit-grid">
+ <section class="display-zone" aria-label="Native pressure monitor">
+  <div class="display-caption"><span>PRESSURE MONITOR</span><span>Browser simulation</span></div>
+  <div class="exhibit-monitor pump-monitor"><canvas width="480" height="360" id="exhibitScreen" tabindex="0" aria-label="Interactive native LVGL pump screen. Use the left or right arrow keys to change the draft threshold and Enter to save it.">Native pump screen. Equivalent controls are under Bench controls.</canvas></div>
+  <div class="display-caption bottom"><span>480 × 360 · LVGL</span><span>Range 0–160 kPa</span></div>
+ </section>
+ <section class="experiment" aria-labelledby="controls-title">
+  <div class="eyebrow">SYNTHETIC INPUT / LOCAL OUTPUT</div>
+  <h2 id="controls-title">Bench controls</h2>
+  <div class="case-picker" role="group" aria-label="Pressure scenario">
+   <button id="caseA" type="button" aria-pressed="true" disabled>Nominal</button>
+   <button id="caseB" type="button" aria-pressed="false" disabled>Pressure spike</button>
+   <button id="caseC" type="button" aria-pressed="false" disabled>Relief</button>
+  </div>
+  <dl class="experiment-numbers">
+    <div><dt>Inlet</dt><dd id="inlet">—</dd></div>
+    <div><dt>Outlet</dt><dd id="outlet">—</dd></div>
+  </dl>
+  <p id="alarm" class="alarm">Waiting for the display.</p>
+  <div class="limit-control">
+    <label for="levelInput">Alarm limit <span>(% of 160 kPa)</span></label>
+    <input id="levelInput" type="range" min="0" max="100" value="75" disabled>
+    <output for="levelInput" id="levelOutput">—</output>
+  </div>
+  <button class="primary" id="applyLimit" type="button" disabled>Save alarm limit</button>
+  <dl class="experiment-numbers">
+    <div><dt>Saved limit</dt><dd id="savedLimit">—</dd></div>
+    <div><dt>Local saves</dt><dd id="localActions">0</dd></div>
+  </dl>
+  <p id="result" class="experiment-status" role="status">Starting the local display…</p>
+ </section>
+</div>
+<details class="example-detail"><summary>Pressure sample values <span class="summary-note" id="scenarioName">—</span></summary><p id="sampleData">—</p><p>The eight outlet samples are normalized to the 0–160 kPa range in the native chart.</p></details>
+<noscript><p>Enable JavaScript to run the local WebAssembly example.</p></noscript>
+<footer><span>Native LVGL in your browser. Synthetic data. No accounts connected.</span><a href="/licenses.txt">Licenses</a></footer>
+</main>
+</div>
+</body>
+</html>

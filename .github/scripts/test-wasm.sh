@@ -29,9 +29,9 @@ cp ../{renderer.mjs,lv_conf.h} .
 python3 adapt.py
 make -s -j"$jobs"
 npm ci --ignore-scripts --no-audit --no-fund
-node_modules/.bin/esbuild app.mjs --bundle --minify --platform=browser --format=esm --outfile=site/app.js
-node_modules/.bin/esbuild attention/browser.mjs --bundle --minify --platform=browser --format=esm --outfile=site/attention/app.js
+bash bundle.sh
 npm test
 test -s site/panel.wasm
 test -s site/app.js
 test -s site/attention/app.js
+test -s site/examples/app.js

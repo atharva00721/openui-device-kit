@@ -59,3 +59,16 @@ one local Apply per document, not general reactive OpenUI actions, dynamic
 widgets, or a multi-display firmware. Bounds: 8192 bytes/frame, 80 records,
 30 nodes in a composed tree, 5 levels below root, and at most 32 distinct
 control IDs per document. This library is not a safety controller.
+
+## Host-selected appearance
+
+After `attach`, the host may pass a `Theme` to `set_theme`. Default
+`Theme{}` restores the legacy colors, scale, and bars; an opt-in palette
+sets semantic 24-bit RGB tokens, a smaller editorial heading scale (when
+Montserrat is available), radius 0–24, and optional native LVGL line
+charts for two or more History samples. A single sample uses a bar.
+Theme is copied per attached Panel and changes no wire, document,
+generation, or action state. If a gesture is in progress, visual changes
+are deferred until the host dispatches release. Invalid values leave the
+previous theme intact. Supply text/background contrast and a visible
+control focus accent suited to the target display.

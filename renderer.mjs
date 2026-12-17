@@ -24,7 +24,7 @@ export const demoProgram = [
 const children=z.array(z.any());
 const direction=z.enum(['row','column','col']).optional();
 const gap=z.enum(['none','xs','s','m','l','xl']).optional();
-const stackProps={children,direction,gap};
+const stackProps={children,direction,gap,title:z.string().optional()};
 const stack=widget('Stack','Lay out children in a row or column',stackProps);
 // Card(children, variant, direction, gap) is the existing library signature.
 // The official v1 fixture library also defines a static Card(title, children).
@@ -306,6 +306,7 @@ function compose(root,done,readSources){
           records.push('CLOSE');
           return;
         }
+        if(n.typeName==='Stack'&&depth>0)require(v.title==null,'Only the root Stack can have a display title');
         const children=n.typeName==='Buttons'?v.buttons:v.children;
         require(Array.isArray(children),'Expected layout children');
         if(done)require(children.length>0,'Empty layout group');
@@ -356,7 +357,9 @@ function compose(root,done,readSources){
     require(leaves>0,'Expected a visible widget');
     require(levels<=1&&applies<=levels,'At most one Level and one Apply; Apply requires Level');
   }
-  return ['BEGIN|SPECTRE DESK','COMPOSE',...records,'END|'+Number(done)].join('\n')+'\n';
+  const title=root.props.title==null?'SPECTRE DESK':staticText(root.props.title);
+  require(title.trim(),'Empty Stack display title');
+  return ['BEGIN|'+title,'COMPOSE',...records,'END|'+Number(done)].join('\n')+'\n';
 }
 
 function widgetRecord(n){

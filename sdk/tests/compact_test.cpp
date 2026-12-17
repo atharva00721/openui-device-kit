@@ -88,8 +88,76 @@ static void compact(int w,int h,bool composed){
   CHECK(t.applies==1&&t.panel.state().applied==value);
   std::printf("PASS %dx%d LVGL %s: pixels, scroll, 70%% retry, and one real Apply\n",w,h,composed?"composed":"flat");
 }
+static lv_obj_t* find_chart(lv_obj_t* p){
+  if(lv_obj_check_type(p,&lv_chart_class))return p;
+  for(uint32_t i=0;i<lv_obj_get_child_count(p);i++){
+    if(auto* chart=find_chart(lv_obj_get_child(p,i)))return chart;
+  }
+  return nullptr;
+}
+
+static void appearance(int w,int h,bool composed){
+  Panel detached;
+  CHECK(detached.set_theme({}).code==Error::NotAttached);
+  Host t(w,h);
+  Generation token=0;
+  CHECK(t.panel.begin("styled",Start::Fresh,token));
+  CHECK(t.panel.submit(token,{frame(42,false,composed)}));
+  t.paint();
+  const auto legacy=t.pixels;
+  auto before=t.panel.state();
+  CHECK(before.phase==Phase::Receiving&&before.level==42&&before.geometry[0]>0);
+  auto* chart=find_chart(t.surface());
+  CHECK(chart&&lv_chart_get_type(chart)==LV_CHART_TYPE_BAR);
+
+  Theme theme;
+  theme.surface=0xf3ede2;theme.card=0xfff9ef;theme.heading=0x2b2521;
+  theme.text=0x332b25;theme.muted=0x624f44;theme.label=0x5b493a;
+  theme.status=0x655548;theme.failure=0x912933;theme.accent=0x8a4b36;
+  theme.on_accent=0xfff4e6;theme.inactive=0xe6d6c5;theme.history=0x9a5c42;
+  theme.type=TypeScale::Editorial;theme.history_style=HistoryStyle::Line;theme.card_radius=5;
+  auto invalid=theme;invalid.history=0xffffff01;
+  CHECK(t.panel.set_theme(invalid).code==Error::InvalidTheme);
+  t.paint();CHECK(t.pixels==legacy);
+
+  const int x=before.geometry[0]+(before.geometry[1]-before.geometry[0])*70/100;
+  const int y=before.geometry[2];
+  t.click(x,y);
+  const auto edited=t.panel.state().level;
+  CHECK(edited>=68&&edited<=72&&t.panel.state().touched);
+  t.point(x,y,true);
+  CHECK(t.panel.set_theme(theme));t.paint();CHECK(t.pixels[0]==legacy[0]);
+  CHECK(t.panel.state().phase==Phase::Receiving&&t.applies==0);
+  CHECK(t.panel.interrupt(token));CHECK(t.panel.begin("styled",Start::Retry,token));
+  CHECK(t.panel.submit(token,{frame(15,true,composed)}));
+  CHECK(t.panel.state().phase==Phase::Receiving&&t.applies==0);
+  t.point(x,y,false);t.paint();
+  auto after=t.panel.state();
+  CHECK(after.phase==Phase::Ready&&after.touched&&after.level==edited);
+  CHECK(t.pixels[0]==lv_color_to_u16(lv_color_hex(theme.surface)));
+  CHECK(t.pixels!=legacy);
+  chart=find_chart(t.surface());
+  CHECK(chart&&lv_chart_get_type(chart)==LV_CHART_TYPE_LINE);
+  if(w!=width){lv_obj_scroll_to_y(t.compact_scroll(),1000,LV_ANIM_OFF);t.paint();}
+  const auto ready=t.panel.state();
+  CHECK(ready.geometry[3]>=0&&ready.geometry[4]>=0);
+  t.click(ready.geometry[3],ready.geometry[4]);
+  CHECK(t.applies==1&&t.panel.state().applied==after.level);
+  CHECK(t.panel.set_theme({}));t.paint();
+  CHECK(t.pixels[0]==legacy[0]&&t.panel.state().applied==after.level&&t.applies==1);
+
+  // Single HISTORY samples avoid LVGL's line-renderer division by (point_count - 1).
+  CHECK(t.panel.set_theme(theme));
+  CHECK(t.panel.begin("single",Start::Fresh,token));
+  CHECK(t.panel.submit(token,{"BEGIN|SINGLE SAMPLE\nHISTORY|Latest|61\nEND|1\n"}));
+  t.paint();chart=find_chart(t.surface());
+  CHECK(chart&&lv_chart_get_type(chart)==LV_CHART_TYPE_BAR);
+  std::printf("PASS %dx%d LVGL theme tokens, native chart, deferred styling and one Apply\n",w,h);
+}
 int main(){
   lv_init();
   compact(320,240,false);
   compact(240,240,true);
+  appearance(480,360,false);
+  appearance(240,240,true);
 }

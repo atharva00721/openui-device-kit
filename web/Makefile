@@ -14,4 +14,4 @@ objects: $(OBJ)
 	@mkdir -p $(@D)
 	$(ZIG) cc $(CFLAGS) -c $< -o $@
 site/panel.wasm: $(HOST) $(PANEL) $(HEADERS) lv_conf.h $(OBJ)
-	$(ZIG) c++ -std=c++17 $(CFLAGS) -I$(SDK)/include -fno-exceptions -mexec-model=reactor -Wl,--export=boot -Wl,--export=tick -Wl,--export=command -Wl,--export=readState -Wl,--export=fb -Wl,--export=buf -Wl,--strip-all $(HOST) $(PANEL) $(OBJ) -lm -o $@
+	$(ZIG) c++ -std=c++17 $(CFLAGS) -I$(SDK)/include -fno-exceptions -mexec-model=reactor -Wl,--export=boot -Wl,--export=tick -Wl,--export=command -Wl,--export=readState -Wl,--export=theme -Wl,--export=fb -Wl,--export=buf -Wl,--strip-all $(HOST) $(PANEL) $(OBJ) -lm -o $@
