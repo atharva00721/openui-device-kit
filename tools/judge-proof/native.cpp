@@ -39,6 +39,13 @@ lv_obj_t* scrollable(lv_obj_t* o){
   }
   return nullptr;
 }
+lv_obj_t* first_disabled_button(lv_obj_t* o){
+  if(lv_obj_check_type(o,&lv_button_class)&&lv_obj_has_state(o,LV_STATE_DISABLED))return o;
+  for(uint32_t i=0;i<lv_obj_get_child_count(o);++i){
+    if(auto* child=first_disabled_button(lv_obj_get_child(o,i)))return child;
+  }
+  return nullptr;
+}
 void tree(lv_obj_t* o,unsigned depth){
   const char* type="container";
   if(lv_obj_check_type(o,&lv_label_class))type="label";
@@ -96,6 +103,14 @@ int main(int argc,char** argv){
     if(line=="INTERRUPT"){
       frame.clear();const auto result=panel.interrupt(generation);
       if(!result)std::cout<<"ERROR "<<int(result.code)<<' '<<result.detail<<'\n';
+      continue;
+    }
+    if(line=="CLICK_DISABLED"){
+      tick(d);
+      auto* button=first_disabled_button(root);
+      if(!button){std::cout<<"ERROR no disabled native button\n";continue;}
+      lv_area_t area{};lv_obj_get_coords(button,&area);
+      click(panel,(area.x1+area.x2)/2,(area.y1+area.y2)/2);
       continue;
     }
     if(line=="CLICK"||line=="SET70"){
