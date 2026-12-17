@@ -1,0 +1,4 @@
+root = Card([h, img, cap])
+h = CardHeader("Embedded status icon")
+img = Image("Status badge", "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAANklEQVR4nGOofXX8PyWYAUTIaJjDsYlbJApGlkOXH0QGEKsBXX44GTDwsTDwBgx8LFBsACUYAG84AcNwyhc7AAAAAElFTkSuQmCC", 64, 64)
+cap = TextContent("16x16 inline PNG scaled to 64x64", "small")

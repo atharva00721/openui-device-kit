@@ -7,10 +7,26 @@ const readout = widget('Readout','A large numerical readout with a unit',{label:
 const spark = widget('History','Recent percentage values for a bar chart',{label:z.string(),values:z.array(z.number())});
 const slider = widget('Level','A local interactive percentage control',{label:z.string(),initial:z.number()});
 const button = widget('Apply','Commit the selected level locally',{label:z.string()});
+const divider = widget('Divider','A horizontal divider line',{});
+const badge = widget('Badge','A small read-only status pill badge',{
+  label:z.string(),
+  tone:z.enum(['neutral','success','warning','danger']).optional()
+});
+const progress = widget('Progress','A read-only labeled progress bar',{
+  label:z.string(),
+  value:z.number(),
+  max:z.number().optional()
+});
+const image = widget('Image','A bounded inline PNG image (data:image/png;base64,... only)',{
+  alt:z.string(),
+  src:z.string(),
+  width:z.number().optional(),
+  height:z.number().optional()
+});
 export const library = createLibrary({id:'spectre-lvgl',root:'Panel',components:[
   widget('Panel','An LVGL panel made of a short vertical list of native widgets',{
-    title:z.string(), widgets:z.array(z.union([readout.ref,spark.ref,slider.ref,button.ref]))
-  }),readout,spark,slider,button
+    title:z.string(), widgets:z.array(z.union([readout.ref,spark.ref,slider.ref,button.ref,divider.ref,badge.ref,progress.ref,image.ref]))
+  }),readout,spark,slider,button,divider,badge,progress,image
 ]});
 export const demoProgram = [
   'root = Panel("WORKBENCH AIR", [metric, control, chart, action])',
@@ -60,7 +76,7 @@ const compatButton=widget('Button','Button with an optional local simulator acti
 });
 const applyLevel=defineAction({name:'ApplyLevel',description:'Commit the current simulator level only',params:z.object({})});
 export const stackLibrary=createLibrary({
-  id:'spectre-lvgl-stack',root:'Stack',components:[stack,card,cardHeader,text,fixtureText,listBlock,listItem,table,column,metric,stat,buttons,compatButton,readout,spark,slider,button],
+  id:'spectre-lvgl-stack',root:'Stack',components:[stack,card,cardHeader,text,fixtureText,listBlock,listItem,table,column,metric,stat,divider,badge,progress,image,buttons,compatButton,readout,spark,slider,button],
   actions:[applyLevel]
 });
 
@@ -95,16 +111,110 @@ export const layoutPrograms=Object.freeze({
 const safe = value=>String(value??'').replace(/[^ -~]/g,' ').replaceAll('|',' ').slice(0,64);
 const percent = n=>Number.isFinite(n)?Math.max(0,Math.min(100,Math.round(n))):0;
 
+const badgeTones = new Set(['neutral','success','warning','danger']);
+const minNormal = 2.2250738585072014e-308;
+const maxFrameBytes = 8192;
+const maxImagePngBytes = 3000;
+const maxImageBase64Bytes = 4000;
+const maxImageDim = 240;
+const pngDataUriPrefix = 'data:image/png;base64,';
+const pngSignature = [0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a];
+const b64Alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+const b64Lookup = new Int8Array(128).fill(-1);
+for(let i=0;i<b64Alphabet.length;i++)b64Lookup[b64Alphabet.charCodeAt(i)]=i;
+function decodeStrictBase64(b64){
+  if(typeof b64!=='string'||!b64.length||b64.length>maxImageBase64Bytes||b64.length%4!==0)
+    return null;
+  let pad=0;
+  if(b64.endsWith('=='))pad=2;
+  else if(b64.endsWith('='))pad=1;
+  const outLen=(b64.length/4)*3-pad;
+  if(outLen<=0||outLen>maxImagePngBytes)return null;
+  const out=new Uint8Array(outLen);
+  let oi=0;
+  for(let i=0;i<b64.length;i+=4){
+    const last=i+4===b64.length;
+    const c0=b64.charCodeAt(i),c1=b64.charCodeAt(i+1),c2=b64.charCodeAt(i+2),c3=b64.charCodeAt(i+3);
+    if(c0>127||c1>127||c2>127||c3>127)return null;
+    const v0=b64Lookup[c0],v1=b64Lookup[c1];
+    const v2=last&&pad===2?0:b64Lookup[c2];
+    const v3=last&&pad>=1?0:b64Lookup[c3];
+    if(v0<0||v1<0||v2<0||v3<0)return null;
+    if(!last&&(c2===61||c3===61))return null;
+    if(last&&pad===2&&(c2!==61||c3!==61||(v1&0x0f)!==0))return null;
+    if(last&&pad===1&&(c3!==61||(v2&0x03)!==0))return null;
+    const n=(v0<<18)|(v1<<12)|(v2<<6)|v3;
+    out[oi++]=(n>>16)&0xff;
+    if(oi<outLen)out[oi++]=(n>>8)&0xff;
+    if(oi<outLen)out[oi++]=n&0xff;
+  }
+  return out;
+}
+function parseImageSpec(v){
+  if(typeof v.alt!=='string'||v.alt.length>64||!v.alt.trim()||safe(v.alt)!==v.alt)
+    throw Error('Image alt must be 1 to 64 bytes of printable ASCII without pipe separators');
+  if(typeof v.src!=='string'||!v.src.startsWith(pngDataUriPrefix))
+    throw Error('Image src must be an inline data:image/png;base64,... URI');
+  const b64=v.src.slice(pngDataUriPrefix.length);
+  if(!b64.length)throw Error('Image src base64 payload is empty');
+  if(b64.length>maxImageBase64Bytes)
+    throw Error(`Image src base64 payload exceeds ${maxImageBase64Bytes} bytes`);
+  const bytes=decodeStrictBase64(b64);
+  if(!bytes)throw Error('Image src must contain valid base64 PNG data within 3000 decoded bytes');
+  if(bytes.length<33)throw Error('Image src PNG data is truncated');
+  for(let i=0;i<8;i++)if(bytes[i]!==pngSignature[i])
+    throw Error('Image src must contain a valid PNG signature');
+  const ihdrLen=((bytes[8]<<24)|(bytes[9]<<16)|(bytes[10]<<8)|bytes[11])>>>0;
+  if(ihdrLen!==13||bytes[12]!==0x49||bytes[13]!==0x48||bytes[14]!==0x44||bytes[15]!==0x52)
+    throw Error('Image src PNG is missing a valid IHDR chunk');
+  const intrinsicW=((bytes[16]<<24)|(bytes[17]<<16)|(bytes[18]<<8)|bytes[19])>>>0;
+  const intrinsicH=((bytes[20]<<24)|(bytes[21]<<16)|(bytes[22]<<8)|bytes[23])>>>0;
+  if(intrinsicW<1||intrinsicW>maxImageDim||intrinsicH<1||intrinsicH>maxImageDim)
+    throw Error(`Image PNG dimensions must be between 1x1 and ${maxImageDim}x${maxImageDim}`);
+  const width=v.width==null?intrinsicW:v.width;
+  const height=v.height==null?intrinsicH:v.height;
+  if(!Number.isInteger(width)||width<1||width>maxImageDim||!Number.isInteger(height)||height<1||height>maxImageDim)
+    throw Error(`Image width and height must be integers between 1 and ${maxImageDim}`);
+  return {record:'IMAGE|'+v.alt+'|'+width+'|'+height+'|'+b64,width,height};
+}
+function formatImage(v){return parseImageSpec(v).record;}
+const checkStaticText = (value, limit=64) => {
+  if(typeof value!=='string'||value.length>limit||!value.trim()||safe(value)!==value)
+    throw Error('Use nonempty ASCII text without pipe separators');
+  return value;
+};
+function formatBadge(v){
+  const label=checkStaticText(v.label,32);
+  const tone=v.tone==null?'neutral':v.tone;
+  if(typeof tone!=='string'||!badgeTones.has(tone))
+    throw Error('Badge tone must be neutral, success, warning, or danger');
+  return 'BADGE|'+label+'|'+tone;
+}
+function formatProgress(v){
+  const label=checkStaticText(v.label,64);
+  const maxVal=v.max==null?100:v.max;
+  if(typeof v.value!=='number'||!Number.isFinite(v.value))
+    throw Error('Progress value must be a finite number');
+  if(typeof maxVal!=='number'||!Number.isFinite(maxVal)||maxVal<minNormal)
+    throw Error('Progress max must be a positive finite number');
+  let clamped=Math.max(0,Math.min(maxVal,v.value));
+  if(clamped<minNormal)clamped=0;
+  return 'PROGRESS|'+label+'|'+String(clamped)+'|'+String(maxVal);
+}
+
 // Row footprints include spacing in panel.cpp. Reject unsupported final
 // layouts instead of arming a panel whose controls were silently omitted.
-const rowHeight={Readout:57,History:82,Level:68,Apply:41};
+const rowHeight={Readout:57,History:82,Level:68,Apply:41,Divider:12,Badge:30,Progress:48,Image:0};
 function validateLayout(title,nodes){
   if(!safe(title).trim()||!nodes.length)throw Error('Expected a named, non-empty panel');
   let levels=0,buttons=0,height=77;
   for(const n of nodes){
     if(n?.type!=='element'||n.partial||n.hasDynamicProps||!Object.hasOwn(rowHeight,n.typeName))
       throw Error('Only static panel widgets are supported');
-    if(!safe(n.props.label).trim())throw Error('Empty widget label');
+    if(n.typeName==='Badge')formatBadge(n.props);
+    else if(n.typeName==='Progress')formatProgress(n.props);
+    else if(n.typeName==='Image')height+=parseImageSpec(n.props).height+8;
+    else if(n.typeName!=='Divider'&&!safe(n.props.label).trim())throw Error('Empty widget label');
     if(n.typeName==='Level')levels++;
     if(n.typeName==='Apply')buttons++;
     if(n.typeName==='History'&&(!n.props.values?.length||n.props.values.length>18))
@@ -344,6 +454,20 @@ function compose(root,done,readSources){
           case 'CardHeader':
             records.push('TEXT|'+staticText(v.title)+'|1');
             break;
+          case 'Divider':
+            records.push('DIVIDER');
+            break;
+          case 'Badge':
+            records.push(formatBadge(v));
+            break;
+          case 'Progress':
+            records.push(formatProgress(v));
+            break;
+          case 'Image':
+            if(!done){
+              try{records.push(formatImage(v));}catch{return;}
+            }else records.push(formatImage(v));
+            break;
           case 'Text':
             records.push('TEXT|'+staticText(v.text)+'|'+(v.variant==='heading'?1:0));
             break;
@@ -381,7 +505,9 @@ function compose(root,done,readSources){
   }
   const title=cardRoot?'OPENUI CARD':root.props.title==null?'SPECTRE DESK':staticText(root.props.title);
   require(title.trim(),'Empty Stack display title');
-  return ['BEGIN|'+title,'COMPOSE',...records,'END|'+Number(done)].join('\n')+'\n';
+  const frame=['BEGIN|'+title,'COMPOSE',...records,'END|'+Number(done)].join('\n')+'\n';
+  if(done)require(frame.length<=maxFrameBytes,`Frame exceeds ${maxFrameBytes} bytes`);
+  return frame;
 }
 
 function widgetRecord(n){
@@ -391,6 +517,10 @@ function widgetRecord(n){
     case 'History': return 'HISTORY|'+safe(v.label)+'|'+(Array.isArray(v.values)?v.values.slice(0,18).map(percent).join('|'):'');
     case 'Level': return 'LEVEL|'+safe(n.componentId??n.statementId??v.label)+'|'+safe(v.label)+'|'+percent(v.initial);
     case 'Apply': return 'APPLY|'+safe(v.label);
+    case 'Divider': return 'DIVIDER';
+    case 'Badge': try{return formatBadge(v);}catch{return null;}
+    case 'Progress': try{return formatProgress(v);}catch{return null;}
+    case 'Image': try{return formatImage(v);}catch{return null;}
   }
 }
 
@@ -402,7 +532,7 @@ export function decoder(){
     const parsed=(composedRoot?q:p).set(source,done);
     const {root,meta,stateDeclarations,queryStatements,mutationStatements}=parsed;
     if(!root || root.typeName!==(composedRoot??'Panel')) {if(done)throw Error('Missing Panel, Stack, or Card root');return null;}
-    if(done&&(meta.unresolved?.length||meta.errors?.length||meta.incomplete)) throw Error('Incomplete or invalid OpenUI program');
+    if(done&&(meta.unresolved?.length||meta.errors?.length||meta.incomplete)){const e=meta.errors?.[0];throw Error('Incomplete or invalid OpenUI program'+(e?.message?': '+(e.component?e.component+' ':'')+e.message:''));}
     if(composedRoot){
       if(done&&(Object.keys(stateDeclarations??{}).length||queryStatements?.length||mutationStatements?.length))
         throw Error('State, queries and mutations are not supported');
@@ -410,10 +540,12 @@ export function decoder(){
     }
     const nodes=Array.isArray(root.props.widgets)?root.props.widgets:[];
     if(done)validateLayout(root.props.title,nodes);
-    return ['BEGIN|'+safe(root.props.title),...nodes.slice(0,8).flatMap(n=>{
+    const frame=['BEGIN|'+safe(root.props.title),...nodes.slice(0,8).flatMap(n=>{
       if(!n || n.type!=='element' || n.partial) return [];
       const rec=widgetRecord(n);
       return rec?[rec]:[];
     }),'END|'+Number(done)].join('\n')+'\n';
+    if(done&&frame.length>maxFrameBytes)throw Error(`Frame exceeds ${maxFrameBytes} bytes`);
+    return frame;
   };
 }

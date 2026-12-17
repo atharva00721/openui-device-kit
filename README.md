@@ -4,7 +4,7 @@ Stream OpenUI Lang into native LVGL widgets. This independent renderer uses the 
 
 ## Run the Renderer entry
 
-From the repository root on Linux, use Node.js 22+, npm, Git, GNU Make, a C compiler, and a C++17 compiler. Install needs network access; both demos run locally without a model, account, or API key.
+From the repository root on Linux, use Node.js 22+, npm, Git, GNU Make, a C compiler, and a C++17 compiler. The desktop build and both local demos also build and run on macOS with Xcode Command Line Tools. Install needs network access; both demos run locally without a model, account, or API key.
 
 ```sh
 npm ci --ignore-scripts
@@ -25,6 +25,21 @@ npm start -- --fault-demo
 3. Click **Retry stream**. The same control arrives with a new **15%** default, but your **70%** edit survives.
 4. Click **Apply** once after completion. The process prints `APPLIED 70` for that local event. No API or hardware command is sent.
 
+## Use it in your project
+
+Use the `openui-lvgl` CLI to validate OpenUI Lang files, inspect decoded V1 frames, or launch the local preview server:
+
+```sh
+npx openui-lvgl validate examples/ship-it.oui
+npx openui-lvgl frame examples/ship-it.oui
+npx openui-lvgl preview examples/ship-it.oui --port 4173
+npx openui-lvgl fault-demo --port 4173
+```
+
+`validate` and `frame` accept `-` for stdin and require no native build. `preview` and `fault-demo` use the native LVGL binary built with `make deps && make -j4`.
+
+To embed the C++17 LVGL renderer (`spectre_panel` / `Spectre::Panel`) directly in your own CMake application, see [docs/embed.md](docs/embed.md) and the minimal example in [sdk/examples/embed/](sdk/examples/embed/).
+
 ## What renders natively
 
 | Supported OpenUI input | LVGL output and scope |
@@ -34,6 +49,10 @@ npm start -- --fault-demo
 | `ListBlock`, `ListItem` | Native groups and labels; numbered text entries with optional subtitles, no images or actions. |
 | `Table`, `Col` | Native groups and labels for a bounded scalar table, not an LVGL table widget. Complete validated tables only. |
 | `History` | Native bar chart for 1–18 samples. |
+| `Divider` | Native thin horizontal rule inside the current group or panel. |
+| `Badge` | Small read-only pill label (`neutral`, `success`, `warning`, or `danger`; label max 32 bytes). |
+| `Progress` | Read-only labeled LVGL bar (`lv_bar`) clamped to `0..max` (default `max` 100); no input. |
+| `Image` | Bounded inline PNG (`data:image/png;base64,...` only; no URLs or files), max 3000 decoded bytes (4000 base64 bytes) and 240×240 px; decoded via LVGL LodePNG into panel-owned memory with `alt` label fallback on decode failure. |
 | `Level`, `Buttons`, `Button`, `Apply` | One native slider and a single local Apply action per document. A canonical button with no action is visibly disabled. Only the supported local `@ApplyLevel()` action can commit. |
 
 This is a **bounded OpenUI subset**, not a general renderer for all stock components. It does not support arbitrary forms, reactive state, queries, mutations, external tool actions, or full styling. The demo uses one 480 × 360 software display with printable ASCII; no connected screen, sensor, physical ESP32 execution, or on-device latency is claimed.
@@ -52,6 +71,8 @@ On a clean stream, the official parser progressively supplies supported snapshot
 
 ## Embed, explore, and build on it
 
-- **[Install the C++ SDK](sdk/)** · **[Public API and frame contract](sdk/CONTRACT.md)** · **[Independent Pump Bench example](sdk/examples/sensor/)**. Your host supplies display, input, and ticks; link `Spectre::Panel`. The C++ library draws validated frames and does not require Node.js, the browser, or a model itself.
+- **[Install the C++ SDK](sdk/)** · **[Public API and frame contract](sdk/CONTRACT.md)**. Your host supplies display, input, and ticks; link `Spectre::Panel`. The C++ library draws validated frames and does not require Node.js, the browser, or a model itself.
 - **[Compose your own layout](COMPOSITION.md)** or pass a supported file to `npm start -- path/to/layout.oui`. The supported desktop live provider mode is opt-in: `npm start -- --live "Make a greenhouse humidity panel"` with explicitly configured `SPECTRE_BASE_URL`, `SPECTRE_MODEL`, and any required `SPECTRE_API_KEY`. It uses OpenAI-compatible text SSE, can make billable calls, and is not used by either demo. The integration check uses a mock provider.
-- **[Browser lab](https://spectre-panel.vercel.app/examples/recovery/)** · **[Device setup guide](https://spectre-panel.vercel.app/docs/)**. The hosted playground and earlier walkthrough may lag this source. Full-project examples, CI and sensor tools are separate from this renderer quickstart. A simulator or device preflight is not physical hardware verification.
+- **[Browser lab](https://spectre-panel.vercel.app/examples/recovery/)**. The hosted playground may lag this source.
+
+Experimental device tooling (sensor recipes, USB installer, headless ESP32-S3 firmware) lives in [LABS.md](LABS.md). It is not part of the renderer and has not been tested on a physical display.

@@ -35,3 +35,22 @@ test -s site/panel.wasm
 test -s site/app.js
 test -s site/attention/app.js
 test -s site/examples/app.js
+test -s site/playground/app.js
+test -s site/playground/index.html
+node -e '
+import("node:fs").then(async ({ readFileSync, statSync }) => {
+  const { resolve, dirname } = await import("node:path");
+  const siteRoot = resolve("site");
+  const page = resolve(siteRoot, "playground/index.html");
+  const html = readFileSync(page, "utf8");
+  const refs = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map(m => m[1]);
+  for (const ref of refs) {
+    if (/^(?:https?:|mailto:|#)/.test(ref)) continue;
+    const clean = ref.split(/[?#]/)[0];
+    if (!clean || clean === "../licenses.txt") continue;
+    const target = clean.startsWith("/") ? resolve(siteRoot, clean.slice(1)) : resolve(dirname(page), clean);
+    const file = clean.endsWith("/") ? resolve(target, "index.html") : target;
+    if (!statSync(file).isFile()) throw Error("Missing playground reference: " + ref);
+  }
+});
+'

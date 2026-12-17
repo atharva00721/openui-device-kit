@@ -1,1 +1,41 @@
-{"name":"spectre-panel","version":"0.1.0","private":true,"type":"module","scripts":{"start":"node demo.mjs","setup":"node tools/spectre-setup/cli.mjs","test":"node --test"},"dependencies":{"@openuidev/lang-core":"1.3.0","zod":"^4.1.0"}}
+{
+  "name": "spectre-panel",
+  "version": "0.1.0",
+  "description": "Native LVGL 9.4 renderer for OpenUI Lang streams with local edit preservation across interrupted streams.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "openui-lvgl": "bin/openui-lvgl.mjs"
+  },
+  "files": [
+    "renderer.mjs",
+    "bin/openui-lvgl.mjs",
+    "demo.mjs",
+    "live.mjs",
+    "tools/renderer-judge/desktop.mjs",
+    "tools/renderer-judge/stream.mjs",
+    "examples/ship-it.oui",
+    "examples/renderer-judge/stream.oui",
+    "panel.cpp",
+    "Makefile",
+    "lv_conf.h",
+    "CMakeLists.txt",
+    "cmake/",
+    "sdk/",
+    "!sdk/tests/",
+    "!sdk/tools/",
+    "docs/embed.md",
+    "CHANGELOG.md",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "start": "node demo.mjs",
+    "setup": "node tools/spectre-setup/cli.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@openuidev/lang-core": "1.3.0",
+    "zod": "^4.1.0"
+  }
+}

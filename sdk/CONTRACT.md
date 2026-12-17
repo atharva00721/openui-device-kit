@@ -42,6 +42,10 @@ hosts must supply their own auth, integrity, transport framing and anti-replay.
 | Apply | `APPLY|label`, fixed local action |
 | Text | `TEXT|label|font` (0, 1, 2) in composed trees |
 | Inert Button | `INERT|label` in composed trees |
+| Divider | `DIVIDER`, horizontal rule (no fields) |
+| Badge | `BADGE|label|tone`, 1–32 byte label and tone (`neutral`, `success`, `warning`, `danger`) |
+| Progress | `PROGRESS|label|value|max`, finite `value` in `0..max` and positive `max` |
+| Image | `IMAGE|alt|w|h|base64`, inline PNG (`alt` 1–64 bytes, `w`/`h` 1–240, base64 ≤ 4000 bytes / decoded ≤ 3000 bytes, record ≤ 4080 bytes); falls back to `alt` label if PNG decode fails |
 
 Fields are ASCII, bounded, not escaped, and cannot include newline or pipe.
 An invalid active frame interrupts that generation without replacing the

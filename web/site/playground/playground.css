@@ -1,0 +1,218 @@
+/* Two-column OpenUI -> LVGL WASM playground */
+.playground-main {
+  padding: 28px 0 36px;
+}
+
+.playground-heading {
+  margin-bottom: 24px;
+  max-width: 740px;
+}
+
+.playground-heading .eyebrow {
+  color: #cfcac8;
+  margin-bottom: 10px;
+}
+
+.playground-heading h1 {
+  font-size: clamp(32px, 4.4vw, 52px);
+  letter-spacing: -0.055em;
+  line-height: 1.02;
+  font-weight: 520;
+  color: #fff8f0;
+}
+
+.playground-heading p {
+  margin-top: 10px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: #cbc5c4;
+}
+
+.playground-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.playground-pane {
+  border: 1px solid #ffffff1c;
+  border-radius: 14px;
+  background: #13151a;
+  padding: 18px;
+  min-width: 0;
+}
+
+.pane-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.picker-label {
+  font: 600 11px var(--mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #b8b4b4;
+}
+
+.playground-editor select {
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid #ffffff2b;
+  background: #1c1f26;
+  color: #f2efea;
+  font: 500 13px var(--mono);
+  max-width: 100%;
+}
+
+.playground-editor textarea {
+  display: block;
+  width: 100%;
+  min-height: 270px;
+  resize: vertical;
+  padding: 14px;
+  border-radius: 10px;
+  border: 1px solid #ffffff24;
+  background: #0c0e12;
+  color: #f4f1ec;
+  font: 13.5px/1.65 var(--mono);
+  tab-size: 2;
+}
+
+.playground-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.playground-actions .primary {
+  min-height: 42px;
+  padding: 0 18px;
+  font-size: 13.5px;
+}
+
+.playground-actions .secondary {
+  min-height: 42px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid #ffffff38;
+  background: #ffffff0a;
+  color: #f2efea;
+  font-size: 13.5px;
+}
+
+.playground-actions .secondary:hover:not(:disabled) {
+  background: #ffffff18;
+}
+
+.playground-editor .diagnostic {
+  margin-top: 12px;
+  min-height: 22px;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--mint);
+  overflow-wrap: anywhere;
+}
+
+.playground-editor .diagnostic.bad {
+  color: var(--interrupted);
+  border-left: 2px solid var(--interrupted);
+  padding-left: 10px;
+}
+
+.playground-stage .stage-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+  font: 600 10px var(--mono);
+  letter-spacing: 0.1em;
+  color: #b8b4b4;
+}
+
+.playground-stage .tag {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  margin: 0;
+  padding: 3px 9px;
+  border: 1px solid #ffffff33;
+  border-radius: 999px;
+  color: var(--mint);
+  font: 600 10px var(--mono);
+  letter-spacing: 0.08em;
+}
+
+.playground-stage .tag.bad {
+  color: var(--interrupted);
+  border-color: #ffc09866;
+}
+
+.playground-stage canvas {
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px #ffffff1f;
+}
+
+.stream-progress {
+  margin-top: 10px;
+  min-height: 18px;
+  font: 500 12px var(--mono);
+  color: #b8b4b4;
+}
+
+.playground-controls {
+  margin-top: 10px;
+}
+
+.playground-controls .input {
+  margin-bottom: 8px;
+}
+
+.playground-telemetry {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #ffffff1a;
+}
+
+.playground-telemetry dt {
+  font-size: 11px;
+  color: #a9a7a8;
+}
+
+.playground-telemetry dd {
+  font: 500 15px/1.35 var(--mono);
+  color: var(--mint);
+  margin-top: 2px;
+}
+
+body[data-signal=interrupted] .playground-telemetry dd:first-of-type {
+  color: var(--interrupted);
+}
+
+.playground-main footer {
+  margin-top: 28px;
+  border-top: 1px solid #ffffff15;
+  padding-top: 16px;
+  color: #9e9b9c;
+}
+
+@media (max-width: 860px) {
+  .playground-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .playground-editor textarea {
+    min-height: 200px;
+  }
+}

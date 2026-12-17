@@ -78,7 +78,7 @@ test('loopback fault demo edits native 70%, locks Apply, keeps the edit after re
     assert.equal(ready.commits,0);assert.equal(ready.level,70);assert.match(ready.source,/airflow", 15\)/);assert.match(ready.source,/chart = History/);
     await until(pixels,value=>Boolean(value)&&value!==preview,'changed native pixels after retry');
     await click(...ready.geometry.slice(3));
-    const applied=await until(state,s=>s.phase==='applied'&&s.commits===1,'native local Apply');
+    const applied=await until(state,s=>s.phase==='applied'&&s.commits===1&&/^APPLIED 70$/m.test(transcript),'native local Apply');
     assert.equal(applied.applied,70);assert.equal(applied.level,70);
     assert.equal(applied.terminal.filter(l=>l==='APPLIED 70').length,1);
     assert.equal(transcript.match(/^APPLIED 70$/gm)?.length,1);

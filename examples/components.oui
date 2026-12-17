@@ -1,0 +1,6 @@
+root = Card([h, b, d, s, p])
+h = CardHeader("Release readiness")
+b = Badge("All checks green", "success")
+d = Divider()
+s = Stat("Tests", "188")
+p = Progress("Coverage", 86, 100)

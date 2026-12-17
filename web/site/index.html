@@ -15,7 +15,7 @@
 <header class="home-header with-docs-nav">
   <a class="brand" href="./" aria-label="OpenUI Device Kit home"><img width="22" height="22" alt="" src="mark.svg">OpenUI <span>Device Kit</span></a>
   <nav aria-label="Site navigation">
-    <a href="./examples/">Examples</a><a href="./examples/recovery/#playground">OpenUI Lab</a>
+    <a href="./playground/">Playground</a><a href="./examples/">Examples</a><a href="./examples/recovery/#playground">OpenUI Lab</a>
 <a href="./docs/">Docs</a>
   </nav>
 </header>
@@ -60,10 +60,10 @@
   <div class="shell horizon-content">
     <div class="horizon-copy">
       <p class="eyebrow">SPECTRE PANEL — OPENUI × LVGL</p>
-      <h1 id="headline"><span>Generative UI.</span><span>Beyond the browser.</span></h1>
-      <p class="horizon-deck">Bring dynamically generated interfaces to native displays, embedded systems and dedicated hardware. Powered by OpenUI. Rendered with LVGL.</p>
+      <h1 id="headline"><span>OpenUI Lang.</span><span>Native LVGL widgets.</span></h1>
+      <p class="horizon-deck">Stream OpenUI into native LVGL widgets. Local edits survive interrupted streams and retries while the host keeps control of the display.</p>
       <div class="horizon-actions">
-        <a class="horizon-cta" href="./examples/">Explore the possibilities <span class="arrow" aria-hidden="true"></span></a>
+        <a class="horizon-cta" href="./playground/">Try the playground <span class="arrow" aria-hidden="true"></span></a>
         <a class="horizon-secondary" href="https://github.com/atharva00721/spectre-panel" aria-describedby="source-access">GitHub <span class="arrow" aria-hidden="true"></span></a>
       </div>
       <p id="source-access" class="source-access">Private repository. GitHub access required.</p>
@@ -113,31 +113,24 @@
       <div><dt>Recovery</dt><dd>An interrupted stream leaves Apply locked. A valid finish unlocks it.</dd></div>
     </dl>
   </section>
-  <section class="home-examples" id="examples" aria-labelledby="examples-title">
-    <div><p class="eyebrow">04 / SHOWCASE</p><h2 id="examples-title">Same renderer.<br>Different jobs.</h2></div>
-    <ul class="home-example-list">
-      <li><a href="./examples/pump-bench/"><span><b>Pump Bench</b><small>Monitor pressure and set a local alarm threshold.</small></span><span class="arrow" aria-hidden="true"></span></a></li>
-      <li><a href="./attention/"><span><b>Attention Desk</b><small>Open the exact job that needs a decision.</small></span><span class="arrow" aria-hidden="true"></span></a></li>
-      <li><a href="./examples/departures/"><span><b>Departure Board</b><small>See departures update only when the feed is complete.</small></span><span class="arrow" aria-hidden="true"></span></a></li>
-    </ul>
-  </section>
   <section class="editorial-section component-section" id="components" aria-labelledby="components-title">
-    <div><p class="eyebrow">05 / COMPONENT LIBRARY</p><h2 id="components-title">A focused native kit.</h2><p class="section-lede">Layout, text, readouts, bar history, numbered lists, scalar tables, a slider, and a local Apply action. A bounded subset, not the full OpenUI component library.</p><a class="editorial-link" href="./components/">Explore the native components <span class="arrow" aria-hidden="true"></span></a></div>
+    <div><p class="eyebrow">04 / COMPONENT LIBRARY</p><h2 id="components-title">A focused native kit.</h2><p class="section-lede">Layout, text, readouts, bar history, numbered lists, scalar tables, a slider, and a local Apply action. A bounded subset, not the full OpenUI component library.</p><a class="editorial-link" href="./components/">Explore the native components <span class="arrow" aria-hidden="true"></span></a></div>
     <figure><img src="scenes/room.png" width="480" height="360" loading="lazy" alt="Actual LVGL output of a readout, slider, and local Apply control."><figcaption>Native readout, slider, and Apply · sample data</figcaption></figure>
   </section>
   <section class="editorial-section" id="hardware" aria-labelledby="hardware-title">
-    <div><p class="eyebrow">06 / HARDWARE</p><h2 id="hardware-title">Targeting the ESP32-S3.</h2></div>
-    <div><p class="section-lede">ESP-IDF CI has built and linked the ESP32-S3 firmware. The browser exhibits run LVGL in WebAssembly. A physical board and display test is still pending.</p><a class="editorial-link" href="https://github.com/atharva00721/spectre-panel/tree/main/firmware/esp32s3">Firmware and board notes <span class="arrow" aria-hidden="true"></span></a></div>
+    <div><p class="eyebrow">05 / TARGETS</p><h2 id="hardware-title">Desktop, WebAssembly, and experimental firmware.</h2></div>
+    <div><p class="section-lede">The C++17 renderer runs natively on desktop LVGL 9.4 and in the browser via WebAssembly, preserving local edits across interrupted streams. Experimental ESP32-S3 firmware builds headless in CI and discards pixels; no physical display has been tested.</p><a class="editorial-link" href="https://github.com/atharva00721/spectre-panel/tree/main/firmware/esp32s3">Headless firmware notes <span class="arrow" aria-hidden="true"></span></a></div>
   </section>
   <section class="editorial-section" id="playground" aria-labelledby="playground-title">
-    <div><p class="eyebrow">07 / PLAYGROUND</p><h2 id="playground-title">See what survives.</h2></div>
+    <div><p class="eyebrow">06 / PLAYGROUND</p><h2 id="playground-title">See what survives.</h2></div>
     <div><p class="section-lede">Change a slider, cut the stream, and retry with a new default. Or edit an OpenUI document and render it locally. Neither path needs an account or an API key.</p><div class="editorial-links"><a class="editorial-link" href="./examples/recovery/">Run the recovery test <span class="arrow" aria-hidden="true"></span></a><a class="editorial-link" href="./examples/recovery/#playground">Open the OpenUI Lab <span class="arrow" aria-hidden="true"></span></a></div></div>
   </section>
   <section class="home-quickstart" id="quickstart" aria-labelledby="sdk-title">
-    <div><p class="eyebrow">08 / SDK</p><h2 id="sdk-title">Embed OpenUI Device Kit.</h2><p>Your C++ host supplies the display, input, and clock. The renderer draws the widgets.</p><a href="./docs/">Device setup docs <span class="arrow" aria-hidden="true"></span></a> <a href="https://github.com/atharva00721/spectre-panel/tree/main/sdk#install-and-link">Read the SDK install guide <span class="arrow" aria-hidden="true"></span></a></div>
+    <div><p class="eyebrow">07 / SDK</p><h2 id="sdk-title">Embed OpenUI Device Kit.</h2><p>Your C++ host supplies the display, input, and clock. The renderer draws the widgets.</p><a href="./docs/">Device setup docs <span class="arrow" aria-hidden="true"></span></a> <a href="https://github.com/atharva00721/spectre-panel/tree/main/sdk#install-and-link">Read the SDK install guide <span class="arrow" aria-hidden="true"></span></a></div>
     <div class="home-code"><span>CMakeLists.txt</span><pre tabindex="0"><code>find_package(Spectre 0.1.0 EXACT CONFIG REQUIRED)
 target_link_libraries(your_display PRIVATE Spectre::Panel lvgl::lvgl)</code></pre></div>
   </section>
+  <p class="labs-line">Labs: <a href="./examples/pump-bench/">Pump Bench</a> · <a href="./examples/departures/">Departures</a> · <a href="./attention/">Attention Desk</a></p>
   <footer><span>Native LVGL renderer · OpenUI Device Kit</span><a href="licenses.txt">Licenses</a></footer>
 </div>
 </main>

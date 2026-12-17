@@ -1,7 +1,7 @@
 name: Native SDK and desktop
 on:
   push:
-    branches: [spectre-panel-v0.1]
+    branches: [main, spectre-panel-v0.1]
     paths:
       - '.github/workflows/native-checks.yml'
       - '.github/scripts/fetch-lvgl.sh'

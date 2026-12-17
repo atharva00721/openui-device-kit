@@ -25,15 +25,22 @@ if(SPECTRE_BUILD_TESTS)
   add_test(NAME sdk_compact_viewports COMMAND spectre_compact_test)
 endif()
 
-set(package_dir "${CMAKE_INSTALL_LIBDIR}/cmake/Spectre")
-install(TARGETS spectre_panel EXPORT SpectreTargets ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}")
-install(DIRECTORY sdk/include/ DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
-install(FILES sdk/CONTRACT.md LICENSE DESTINATION "${CMAKE_INSTALL_DATADIR}/Spectre")
-install(EXPORT SpectreTargets NAMESPACE Spectre:: DESTINATION "${package_dir}")
-configure_package_config_file(cmake/SpectreConfig.cmake.in "${CMAKE_CURRENT_BINARY_DIR}/SpectreConfig.cmake"
-  INSTALL_DESTINATION "${package_dir}")
-write_basic_package_version_file("${CMAKE_CURRENT_BINARY_DIR}/SpectreConfigVersion.cmake"
-  COMPATIBILITY SameMinorVersion)
-install(FILES "${CMAKE_CURRENT_BINARY_DIR}/SpectreConfig.cmake"
-  "${CMAKE_CURRENT_BINARY_DIR}/SpectreConfigVersion.cmake" cmake/FindSpectreLvgl.cmake
-  DESTINATION "${package_dir}")
+set(SPECTRE_INSTALL_DEFAULT OFF)
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+  set(SPECTRE_INSTALL_DEFAULT ON)
+endif()
+option(SPECTRE_INSTALL "Install Spectre CMake package" ${SPECTRE_INSTALL_DEFAULT})
+if(SPECTRE_INSTALL)
+  set(package_dir "${CMAKE_INSTALL_LIBDIR}/cmake/Spectre")
+  install(TARGETS spectre_panel EXPORT SpectreTargets ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}")
+  install(DIRECTORY sdk/include/ DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
+  install(FILES sdk/CONTRACT.md LICENSE DESTINATION "${CMAKE_INSTALL_DATADIR}/Spectre")
+  install(EXPORT SpectreTargets NAMESPACE Spectre:: DESTINATION "${package_dir}")
+  configure_package_config_file(cmake/SpectreConfig.cmake.in "${CMAKE_CURRENT_BINARY_DIR}/SpectreConfig.cmake"
+    INSTALL_DESTINATION "${package_dir}")
+  write_basic_package_version_file("${CMAKE_CURRENT_BINARY_DIR}/SpectreConfigVersion.cmake"
+    COMPATIBILITY SameMinorVersion)
+  install(FILES "${CMAKE_CURRENT_BINARY_DIR}/SpectreConfig.cmake"
+    "${CMAKE_CURRENT_BINARY_DIR}/SpectreConfigVersion.cmake" cmake/FindSpectreLvgl.cmake
+    DESTINATION "${package_dir}")
+endif()

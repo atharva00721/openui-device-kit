@@ -1,13 +1,21 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { panel } from '../core.mjs';
-import { decoder } from '../renderer.mjs';
+import { decoder } from '../../renderer.mjs';
 import { pumpFixtures, pumpSource, departures, departureSource } from './fixtures.mjs';
-import { verifiedFrame } from './verified-frame.mjs';
+
+const wasmUrl = new URL('../site/panel.wasm', import.meta.url);
+const hasWebBuild =
+  existsSync(wasmUrl) &&
+  existsSync(new URL('../renderer.mjs', import.meta.url)) &&
+  existsSync(new URL('../live-web.mjs', import.meta.url)) &&
+  existsSync(new URL('../node_modules/@bjorn3/browser_wasi_shim/package.json', import.meta.url));
+const skipWebBuild = !hasWebBuild && 'run bash web/build.sh first';
+const binary = hasWebBuild ? readFileSync(wasmUrl) : null;
+const { panel } = hasWebBuild ? await import('../core.mjs') : {};
+const { verifiedFrame } = hasWebBuild ? await import('./verified-frame.mjs') : {};
 
 const compile=source=>decoder()(source,true);
-const binary=readFileSync('site/panel.wasm');
 const initialBoard=compile(departureSource(departures[0]));
 function pixelsOf(device){
   const pixels=new Uint8ClampedArray(480*360*4);
@@ -20,7 +28,7 @@ test('only the top Stack can choose a display title, and original Stack document
   assert.throws(()=>compile('root = Stack([Text("Example")], "column", "s", "BAD|TITLE")'));
   assert.match(initialBoard,/^BEGIN\|DEPARTURES\n/);
 });
-test('the pressure scenarios produce different native pixels and a single real local Apply',async()=>{
+test('the pressure scenarios produce different native pixels and a single real local Apply',{skip:skipWebBuild},async()=>{
   const d=await panel(binary);
   assert.equal(d.theme(2),true);
   const normal=compile(pumpSource(pumpFixtures[0]));
@@ -40,7 +48,7 @@ test('the pressure scenarios produce different native pixels and a single real l
   assert.equal(d.state().applied,d.state().level);
   assert.ok(d.state().applied>=82&&d.state().applied<=84);
 });
-test('confirmed departures only change when a verified whole document replaces them',async()=>{
+test('confirmed departures only change when a verified whole document replaces them',{skip:skipWebBuild},async()=>{
   const d=await panel(binary);
   assert.equal(d.theme(3),true);
   d.send(initialBoard);const before=pixelsOf(d);
