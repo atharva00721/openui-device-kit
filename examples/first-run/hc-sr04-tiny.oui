@@ -1,0 +1,3 @@
+root = Stack([status, distance], "column", "none", "DISTANCE")
+status = TextContent("REPLAY / NEAR", "small")
+distance = Readout("DISTANCE", 42.6, " cm")

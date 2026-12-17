@@ -1,0 +1,8 @@
+{
+  "schema": "spectre.hc-sr04.snapshot.v1",
+  "status": "ok",
+  "distanceCm": 42.6,
+  "ageMs": 125,
+  "staleAfterMs": 2000,
+  "nearWithinCm": 80
+}
