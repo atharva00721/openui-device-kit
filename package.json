@@ -6,6 +6,26 @@
   "bin": {
     "openui-lvgl": "bin/openui-lvgl.mjs"
   },
+  "files": [
+    "renderer.mjs",
+    "bin/openui-lvgl.mjs",
+    "demo.mjs",
+    "live.mjs",
+    "tools/renderer-judge/desktop.mjs",
+    "tools/renderer-judge/stream.mjs",
+    "examples/ship-it.oui",
+    "examples/renderer-judge/stream.oui",
+    "panel.cpp",
+    "Makefile",
+    "lv_conf.h",
+    "CMakeLists.txt",
+    "cmake/",
+    "sdk/",
+    "docs/embed.md",
+    "CHANGELOG.md",
+    "README.md",
+    "LICENSE"
+  ],
   "scripts": {
     "start": "node demo.mjs",
     "setup": "node tools/spectre-setup/cli.mjs",
