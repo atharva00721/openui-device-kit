@@ -326,8 +326,12 @@ for(const label of ['All green','Tests','188','Ship it'])assert.ok(shipReports[0
 assert.equal(shipReports[0].state,'STATE 2 -1 -1 0');
 assert.match(shipReports[0].tree,/^NODE \d+ button -?\d+ -?\d+ -?\d+ -?\d+ 1 1$/m);
 assert.notEqual(shipReports[0].framebuffer,shipReceiving.framebuffer);
-for(const widget of ['Form([Text("No")])','Image("https://example.com/no.png", "No")']){
-  await assert.rejects(()=>frames('root = Card([x])\nx = '+widget+'\n','irregular'),/invalid|incomplete|Unsupported/i);
+// Form is unsupported; Image is supported only for inline PNG input.
+for(const [widget,expected] of [
+  ['Form([Text("No")])', /(?:invalid|unsupported).*Form/i],
+  ['Image("No", "https://example.com/no.png")', /Image src must be an inline data:image\/png;base64/],
+]){
+  await assert.rejects(()=>frames('root = Card([x])\nx = '+widget+'\n','irregular'),expected);
 }
 demo.publishedRendererSample={
   source:'examples/ship-it.oui',exactPublishedSnippet:true,countsTowardPinnedFixtures:false,
