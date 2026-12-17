@@ -25,6 +25,21 @@ npm start -- --fault-demo
 3. Click **Retry stream**. The same control arrives with a new **15%** default, but your **70%** edit survives.
 4. Click **Apply** once after completion. The process prints `APPLIED 70` for that local event. No API or hardware command is sent.
 
+## Use it in your project
+
+Use the `openui-lvgl` CLI to validate OpenUI Lang files, inspect decoded V1 frames, or launch the local preview server:
+
+```sh
+npx openui-lvgl validate examples/ship-it.oui
+npx openui-lvgl frame examples/ship-it.oui
+npx openui-lvgl preview examples/ship-it.oui --port 4173
+npx openui-lvgl fault-demo --port 4173
+```
+
+`validate` and `frame` accept `-` for stdin and require no native build. `preview` and `fault-demo` use the native LVGL binary built with `make deps && make -j4`.
+
+To embed the C++17 LVGL renderer (`spectre_panel` / `Spectre::Panel`) directly in your own CMake application, see [docs/embed.md](docs/embed.md) and the minimal example in [sdk/examples/embed/](sdk/examples/embed/).
+
 ## What renders natively
 
 | Supported OpenUI input | LVGL output and scope |
