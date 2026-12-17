@@ -3,136 +3,141 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#101116">
-<meta name="description" content="Spectre Panel renders streamed OpenUI as native LVGL widgets. Try interrupted-stream recovery right in your browser.">
+<meta name="theme-color" content="#0d0d11">
+<meta name="description" content="Spectre Panel is an embeddable renderer that turns streamed OpenUI into native LVGL widgets.">
 <title>Spectre Panel · OpenUI, on native displays</title>
 <link rel="stylesheet" href="style.css"><link rel="stylesheet" href="home.css">
 <link rel="icon" href="mark.svg">
-<script type="module" src="app.js"></script>
 </head>
-<body class="recovery-site">
+<body class="spectre-home">
 <div class="shell">
-<header>
-  <a class="brand" href="." aria-label="Spectre Panel home"><img width="25" height="25" alt="" src="mark.svg">Spectre<span>Panel</span></a>
+<header class="home-header">
+  <a class="brand" href="./" aria-label="Spectre Panel home"><img width="22" height="22" alt="" src="mark.svg">Spectre<span>Panel</span></a>
   <nav aria-label="Site navigation">
-    <a href="#examples">Examples</a>
-    <a href="#quickstart">SDK</a>
-    <a href="#playground" id="openEditor">OpenUI Lab</a>
+    <a href="./examples/">Examples</a><a href="#quickstart">SDK</a><a href="./examples/recovery/#playground">OpenUI Lab</a>
   </nav>
 </header>
-<main>
-<section class="landing" aria-labelledby="headline">
-  <div class="landing-copy">
-    <div class="eyebrow"><span class="registration" aria-hidden="true"></span> THE LVGL DISPLAY SDK</div>
-    <h1 id="headline">OpenUI,<br><span>on native displays.</span></h1>
-    <p>Render streamed OpenUI as native LVGL widgets. Cut the stream, then see what happens to your edit.</p>
-    <button class="primary start" id="tryRenderer" type="button" disabled><span id="startLabel">Try live renderer</span> <svg aria-hidden="true" width="14" height="14" viewBox="0 0 20 20" fill="none"><path d="M4 10h11m-5-5 5 5-5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-  </div>
-  <section class="stage" id="renderer" aria-label="Live renderer">
-    <div class="stage-meta"><span>LIVE RENDERER</span><span>Browser simulation</span></div>
-    <div class="bench">
-      <div class="instrument">
-        <div class="bezel"><i></i><b>SP / 01</b><span></span><i></i></div>
-        <canvas width="480" height="360" id="screen" tabindex="0" aria-label="Interactive LVGL display. When active, use arrow keys to adjust the slider and Enter to apply if available.">Spectre Panel’s 480 by 360 native LVGL framebuffer.</canvas>
-        <div class="bezel base"><i></i><span>480 × 360 &nbsp; / &nbsp; RGB565</span><b class="lamp" aria-hidden="true"></b><i></i></div>
-      </div>
-    </div>
-    <div class="guide" aria-label="Demo controls">
-      <div class="telemetry">
-        <div class="mode-label" id="modeLabel">RECOVERY TEST</div>
-        <ol class="steps" aria-label="Build states">
-          <li><span>01</span> Running</li>
-          <li><span>02</span> Failed</li>
-          <li><span>03</span> Passed</li>
-        </ol>
-        <span class="tag" id="step" role="status">STARTING</span>
-      </div>
-      <div class="stage-state">
-        <div><h2 id="title">Loading LVGL…</h2><p id="hint">Starting the simulator on this device.</p></div>
-        <div class="actions"><button type="button" id="next" hidden disabled>Loading…</button></div>
-      </div>
-      <div class="controls">
-        <div class="input" id="input" hidden>
-          <label for="value">Adjust slider</label><input id="value" type="range" min="0" max="100" value="0">
-        </div>
-        <div class="native-actions"><button type="button" id="accessibleApply" hidden>Activate panel button</button></div>
-        <dl>
-          <div><dt>Stream default</dt><dd id="model">—</dd></div>
-          <div><dt>Local value</dt><dd id="level">—</dd></div>
-          <div><dt>Local actions</dt><dd id="count">0</dd></div>
-        </dl>
-      </div>
-    </div>
-    <ol class="recovery-steps" aria-label="Recovery drill steps">
-      <li><span aria-hidden="true">01</span> Move the slider</li>
-      <li><span aria-hidden="true">02</span> Cut the stream</li>
-      <li><span aria-hidden="true">03</span> Retry and apply</li>
-    </ol>
-    <noscript><p class="no-script">Enable JavaScript to run the local WebAssembly simulator.</p></noscript>
-  </section>
-</section>
-
-<section class="use-cases" id="examples" aria-labelledby="examples-title">
-  <div class="eyebrow">01 &nbsp;/&nbsp; EXAMPLES</div>
-  <h2 id="examples-title" class="section-title">Same renderer.<br>Different jobs.</h2>
-  <article class="feature">
-    <div class="feature-display frame-excerpt">
-      <span class="feature-label">SPECTRE FRAME V1 · SAMPLE</span>
-      <pre><code>BEGIN|PUMP BENCH
-READOUT|Inlet|86.5| kPa
-READOUT|Outlet|104.2| kPa</code></pre>
-    </div>
-    <div class="feature-copy">
-      <h3>Pump Bench</h3><p>A C++ host draws inlet and outlet pressure from a sample feed. No browser, model, or pump connection required.</p>
-      <a href="https://github.com/atharva00721/spectre-panel/tree/main/sdk/examples/sensor">Browse the pump example</a>
-    </div>
-  </article>
-  <article class="feature feature-alt">
-    <div class="feature-display event-excerpt">
-      <span class="feature-label">SPECTRE DESK · SAMPLE RUN</span>
-      <ol aria-label="Example build states">
-        <li><span>01</span> Running</li><li><span>02</span> Failed</li><li><span>03</span> Passed</li>
-      </ol>
-    </div>
-    <div class="feature-copy">
-      <h3>Spectre Desk</h3><p>Step through a simulated CI run, or open the read-only queue to see which sample job needs a decision.</p>
-      <div class="example-links"><a href="?example=ci#renderer" id="startDesk">Try the CI example</a><a href="./attention/">Open Needs me</a></div>
-    </div>
-  </article>
-</section>
-
-<section class="quickstart" id="quickstart" aria-labelledby="sdk-title">
-  <div>
-    <div class="eyebrow">02 &nbsp;/&nbsp; QUICKSTART</div>
-    <h2 id="sdk-title" class="section-title">Embed Spectre Panel.</h2>
-    <p>Start with C++17, CMake 3.18+, and LVGL 9.4. Build and install the SDK against your LVGL build, then link it from your CMake project. Your host supplies the display, input, and clock.</p>
-    <a href="https://github.com/atharva00721/spectre-panel/tree/main/sdk#install-and-link">SDK install guide</a>
-  </div>
-  <div class="code-card">
-    <div class="code-top"><span>CMakeLists.txt</span><button type="button" id="copySnippet" hidden>Copy code</button></div>
-    <pre id="snippet" tabindex="0"><code># Use after installing the SDK and LVGL.
-# your_display is your existing CMake target.
-find_package(Spectre 0.1.0 EXACT CONFIG REQUIRED)
-target_link_libraries(your_display PRIVATE Spectre::Panel lvgl::lvgl)</code></pre>
-    <p id="copyStatus" class="sr-only" role="status"></p>
-  </div>
-</section>
-
-<details id="playground"><summary><span>OpenUI Lab</span><span class="summary-note">Edit a document and render it locally</span></summary>
-<div class="editor">
-  <div class="editor-top">
-    <div><label for="example">Load a starter screen</label><select id="example"><option value="">Choose a starter…</option></select></div>
-    <button class="secondary" id="reset" type="button" disabled>Restart recovery</button>
-  </div>
-  <label for="source">OpenUI source</label>
-  <textarea id="source" rows="10" spellcheck="false" autocomplete="off" autocapitalize="off" aria-describedby="subset" maxlength="8192"></textarea>
-  <p class="diagnostic" id="diagnostic" role="status"></p>
-  <div class="editor-bottom"><button class="primary" id="run" type="button" disabled>Render OpenUI</button><span id="subset">Use a starter to see supported components and argument order.</span></div>
-  <details id="incoming"><summary>Incoming source <span class="summary-note" id="lines"></span></summary>
-  <pre id="code"></pre></details>
-</div></details>
-<footer><span>Real LVGL in WebAssembly. No model calls or hardware commands.</span><div><a href="licenses.txt">Licenses</a><a href="demo.mp4">Earlier desktop recording</a></div></footer>
-</main>
 </div>
+<main id="content">
+<section class="horizon-hero" aria-labelledby="headline">
+  <svg class="horizon-art" viewBox="0 0 1440 740" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <radialGradient id="dusk-bloom" cx=".69" cy=".61" r=".69" gradientTransform="translate(0 .24) scale(1 .62)">
+        <stop stop-color="#c77d53" stop-opacity=".76"/><stop offset=".27" stop-color="#775349" stop-opacity=".75"/><stop offset=".64" stop-color="#3b3544" stop-opacity=".72"/><stop offset="1" stop-color="#111119" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="horizon-wash" x1="0" x2="1" y1="1" y2="0">
+        <stop stop-color="#321f28" stop-opacity="0"/><stop offset=".43" stop-color="#ba7c60" stop-opacity=".79"/><stop offset=".68" stop-color="#e5a783" stop-opacity=".42"/><stop offset="1" stop-color="#3c3449" stop-opacity="0"/>
+      </linearGradient>
+      <linearGradient id="glass-body" x1=".36" x2=".78" y1="0" y2="1">
+        <stop stop-color="#1c1d28"/><stop offset=".47" stop-color="#39303a" stop-opacity=".64"/><stop offset=".73" stop-color="#806364" stop-opacity=".50"/><stop offset=".91" stop-color="#261f2c"/><stop offset="1" stop-color="#14131c"/>
+      </linearGradient>
+      <linearGradient id="glass-fold" x1="0" x2="1" y1=".9" y2=".3">
+        <stop stop-color="#17151e"/><stop offset=".34" stop-color="#514452"/><stop offset=".59" stop-color="#bb8d82" stop-opacity=".39"/><stop offset="1" stop-color="#312c3a" stop-opacity=".75"/>
+      </linearGradient>
+      <linearGradient id="glass-edge" x1="0" x2="1" y1="1" y2="0">
+        <stop stop-color="#554457" stop-opacity="0"/><stop offset=".37" stop-color="#827a8d" stop-opacity=".39"/><stop offset=".59" stop-color="#efb394"/><stop offset=".72" stop-color="#c2775d" stop-opacity=".63"/><stop offset="1" stop-color="#665c72" stop-opacity=".1"/>
+      </linearGradient>
+      <linearGradient id="floor" x1="0" x2="1" y1="0" y2="1">
+        <stop stop-color="#2c2737"/><stop offset=".32" stop-color="#574247"/><stop offset=".62" stop-color="#251d29"/><stop offset="1" stop-color="#0f1015"/>
+      </linearGradient>
+      <filter id="wide-glow" x="-.3" y="-.6" width="1.6" height="2.2"><feGaussianBlur stdDeviation="24"/></filter>
+      <filter id="edge-glow" x="-.2" y="-.4" width="1.4" height="1.8"><feGaussianBlur stdDeviation="4"/></filter>
+    </defs>
+    <rect width="1440" height="740" fill="url(#dusk-bloom)"/>
+    <ellipse cx="1061" cy="527" rx="438" ry="29" fill="#bb7a62" opacity=".28" filter="url(#wide-glow)"/>
+    <path d="M460 548C692 536 873 487 1021 462C1177 437 1313 492 1510 421" fill="none" stroke="url(#horizon-wash)" stroke-width="28" filter="url(#wide-glow)"/>
+    <path d="M588 661L897 489Q935 466 988 431L1349 176Q1390 147 1447 143L1501 135L1507 736Z" fill="url(#glass-body)"/>
+    <path d="M635 658L974 457Q1000 441 1032 429L1460 274L1507 736Z" fill="url(#glass-fold)" opacity=".79"/>
+    <path d="M635 658L1030 436L1488 533L1507 736H375Z" fill="url(#floor)" opacity=".94"/>
+    <path d="M588 661L897 489Q935 466 988 431L1349 176Q1390 147 1447 143" fill="none" stroke="url(#glass-edge)" stroke-width="1.4"/>
+    <path d="M635 658L974 457Q1000 441 1032 429L1460 274" fill="none" stroke="url(#glass-edge)" stroke-width="5" filter="url(#edge-glow)" opacity=".68"/>
+    <path d="M635 658L974 457Q1000 441 1032 429L1460 274" fill="none" stroke="url(#glass-edge)" stroke-width="1.55"/>
+    <path d="M563 696L983 472L1455 572M640 715L1018 502L1436 592M752 713L1048 531L1431 621" fill="none" stroke="#b5867b" stroke-width="1.05" opacity=".16"/>
+    <path d="M835 720C983 642 1198 632 1468 660" fill="none" stroke="#eea38b" stroke-width="14" opacity=".19" filter="url(#wide-glow)"/>
+  </svg>
+  <div class="shell horizon-content">
+    <div class="horizon-copy">
+      <p class="eyebrow">SPECTRE PANEL — OPENUI × LVGL</p>
+      <h1 id="headline"><span>Generative UI.</span><span>Beyond the browser.</span></h1>
+      <p class="horizon-deck">Bring dynamically generated interfaces to native displays, embedded systems and dedicated hardware. Powered by OpenUI. Rendered with LVGL.</p>
+      <div class="horizon-actions">
+        <a class="horizon-cta" href="./examples/">Explore the possibilities <span class="arrow" aria-hidden="true"></span></a>
+        <a class="horizon-secondary" href="https://github.com/atharva00721/spectre-panel" aria-describedby="source-access">GitHub <span class="arrow" aria-hidden="true"></span></a>
+      </div>
+      <p id="source-access" class="source-access">Private repository. GitHub access required.</p>
+    </div>
+    <fieldset class="native-gallery">
+      <legend class="sr-only">Select a captured native LVGL screen</legend>
+      <input class="sr-only" type="radio" name="native-scene" id="scene-agent" checked>
+      <input class="sr-only" type="radio" name="native-scene" id="scene-room">
+      <input class="sr-only" type="radio" name="native-scene" id="scene-system">
+      <input class="sr-only" type="radio" name="native-scene" id="scene-review">
+      <div class="native-composition">
+        <img class="plate plate-north plate-system" src="scenes/system.png" width="480" height="360" alt="" aria-hidden="true">
+        <img class="plate plate-south plate-room" src="scenes/room.png" width="480" height="360" alt="" aria-hidden="true">
+        <img class="plate plate-north plate-agent" src="scenes/agent.png" width="480" height="360" alt="" aria-hidden="true">
+        <img class="plate plate-south plate-review" src="scenes/review.png" width="480" height="360" alt="" aria-hidden="true">
+        <figure class="native-scene scene-agent"><img src="scenes/agent.png" width="480" height="360" alt="Native LVGL screen showing the progress of a sample agent task."><figcaption>Agent progress <span>Sample task</span></figcaption></figure>
+        <figure class="native-scene scene-room"><img src="scenes/room.png" width="480" height="360" alt="Native LVGL screen with room readings and a brightness slider."><figcaption>Room control <span>Simulation only</span></figcaption></figure>
+        <figure class="native-scene scene-system"><img src="scenes/system.png" width="480" height="360" alt="Native LVGL screen monitoring a simulated system."><figcaption>System monitor <span>Sample readings</span></figcaption></figure>
+        <figure class="native-scene scene-review"><img src="scenes/review.png" width="480" height="360" alt="Native LVGL screen showing a sample request that needs human review."><figcaption>Needs review <span>Read-only</span></figcaption></figure>
+      </div>
+      <div class="native-selector">
+        <label for="scene-agent">Agent</label><label for="scene-room">Room</label><label for="scene-system">Monitor</label><label for="scene-review">Review</label>
+      </div>
+      <p class="gallery-note">Native LVGL captures from local sample data. <a href="./examples/recovery/">Try recovery <span class="arrow" aria-hidden="true"></span></a></p>
+    </fieldset>
+  </div>
+</section>
+<div class="shell home-content">
+  <section class="editorial-section" id="introduction" aria-labelledby="intro-title">
+    <div><p class="eyebrow">01 / INTRODUCTION</p><h2 id="intro-title">A screen for the job.</h2></div>
+    <p class="section-lede">Some interfaces belong beside the thing they describe: on a test bench, across a room, or at the edge of a workflow. Spectre lets their layout change with the data while the host retains control of the display and the inputs.</p>
+  </section>
+  <section class="editorial-section rendering-section" id="rendering" aria-labelledby="rendering-title">
+    <div><p class="eyebrow">02 / RENDERING</p><h2 id="rendering-title">From stream to pixels.</h2></div>
+    <ol class="rendering-pipeline">
+      <li><span>01</span><div><b>OpenUI document</b><small>Layout and widgets arrive as streamed text.</small></div></li>
+      <li><span>02</span><div><b>Validated frames</b><small>Spectre checks supported widgets and action boundaries.</small></div></li>
+      <li><span>03</span><div><b>Native LVGL output</b><small>LVGL mounts widgets and draws the framebuffer. No DOM needed on the device.</small></div></li>
+    </ol>
+  </section>
+  <section class="editorial-section" id="capabilities" aria-labelledby="capabilities-title">
+    <div><p class="eyebrow">03 / CAPABILITIES</p><h2 id="capabilities-title">Built for interruptions.</h2></div>
+    <dl class="capability-list">
+      <div><dt>Streaming</dt><dd>Render supported widgets as they arrive. Tables wait until the final frame so columns stay aligned.</dd></div>
+      <div><dt>Local interactions</dt><dd>Use real LVGL controls. The host decides what a local callback can do.</dd></div>
+      <div><dt>State</dt><dd>A changed control keeps its value across a retry when its ID stays the same.</dd></div>
+      <div><dt>Recovery</dt><dd>An interrupted stream leaves Apply locked. A valid finish unlocks it.</dd></div>
+    </dl>
+  </section>
+  <section class="home-examples" id="examples" aria-labelledby="examples-title">
+    <div><p class="eyebrow">04 / SHOWCASE</p><h2 id="examples-title">Same renderer.<br>Different jobs.</h2></div>
+    <ul class="home-example-list">
+      <li><a href="./examples/pump-bench/"><span><b>Pump Bench</b><small>Monitor pressure and set a local alarm threshold.</small></span><span class="arrow" aria-hidden="true"></span></a></li>
+      <li><a href="./attention/"><span><b>Attention Desk</b><small>Open the exact job that needs a decision.</small></span><span class="arrow" aria-hidden="true"></span></a></li>
+      <li><a href="./examples/departures/"><span><b>Departure Board</b><small>See departures update only when the feed is complete.</small></span><span class="arrow" aria-hidden="true"></span></a></li>
+    </ul>
+  </section>
+  <section class="editorial-section component-section" id="components" aria-labelledby="components-title">
+    <div><p class="eyebrow">05 / COMPONENT LIBRARY</p><h2 id="components-title">A focused native kit.</h2><p class="section-lede">Layout, text, readouts, bar history, numbered lists, scalar tables, a slider, and a local Apply action. A bounded subset, not the full OpenUI component library.</p><a class="editorial-link" href="./components/">Explore the native components <span class="arrow" aria-hidden="true"></span></a></div>
+    <figure><img src="scenes/room.png" width="480" height="360" loading="lazy" alt="Actual LVGL output of a readout, slider, and local Apply control."><figcaption>Native readout, slider, and Apply · sample data</figcaption></figure>
+  </section>
+  <section class="editorial-section" id="hardware" aria-labelledby="hardware-title">
+    <div><p class="eyebrow">06 / HARDWARE</p><h2 id="hardware-title">Targeting the ESP32-S3.</h2></div>
+    <div><p class="section-lede">ESP-IDF CI has built and linked the ESP32-S3 firmware. The browser exhibits run LVGL in WebAssembly. A physical board and display test is still pending.</p><a class="editorial-link" href="https://github.com/atharva00721/spectre-panel/tree/main/firmware/esp32s3">Firmware and board notes <span class="arrow" aria-hidden="true"></span></a></div>
+  </section>
+  <section class="editorial-section" id="playground" aria-labelledby="playground-title">
+    <div><p class="eyebrow">07 / PLAYGROUND</p><h2 id="playground-title">See what survives.</h2></div>
+    <div><p class="section-lede">Change a slider, cut the stream, and retry with a new default. Or edit an OpenUI document and render it locally. Neither path needs an account or an API key.</p><div class="editorial-links"><a class="editorial-link" href="./examples/recovery/">Run the recovery test <span class="arrow" aria-hidden="true"></span></a><a class="editorial-link" href="./examples/recovery/#playground">Open the OpenUI Lab <span class="arrow" aria-hidden="true"></span></a></div></div>
+  </section>
+  <section class="home-quickstart" id="quickstart" aria-labelledby="sdk-title">
+    <div><p class="eyebrow">08 / SDK</p><h2 id="sdk-title">Embed Spectre Panel.</h2><p>Your C++ host supplies the display, input, and clock. Spectre renders the widgets.</p><a href="https://github.com/atharva00721/spectre-panel/tree/main/sdk#install-and-link">Read the SDK install guide <span class="arrow" aria-hidden="true"></span></a></div>
+    <div class="home-code"><span>CMakeLists.txt</span><pre tabindex="0"><code>find_package(Spectre 0.1.0 EXACT CONFIG REQUIRED)
+target_link_libraries(your_display PRIVATE Spectre::Panel lvgl::lvgl)</code></pre></div>
+  </section>
+  <footer><span>Native LVGL renderer · Spectre Panel</span><a href="licenses.txt">Licenses</a></footer>
+</div>
+</main>
 </body>
 </html>

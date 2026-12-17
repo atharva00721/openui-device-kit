@@ -187,8 +187,9 @@ function failure(error){
   $('run').disabled=true;
 }
 async function boot(){
-  const response=await fetch('panel.wasm');if(!response.ok)throw Error('WASM unavailable');
+  const response=await fetch(new URL('./panel.wasm', import.meta.url));if(!response.ok)throw Error('WASM unavailable');
   d=await panel(await response.arrayBuffer());
+  d.theme?.(1);
   let last=performance.now();
   function paint(now){
     if(phase==='error')return;
@@ -244,19 +245,24 @@ async function boot(){
   $('run').disabled=false;
   $('run').onclick=()=>render(source.value,'editor',true);
   updateText('subset',subset);
+  const openLinkedLab=()=>{if(location.hash==='#playground')openEditor()};
+  window.addEventListener('hashchange',openLinkedLab);
+  openLinkedLab();
   if(new URLSearchParams(location.search).get('example')==='ci')await showDesk();
   else await startRecovery(false,false);
 }
 const snippet=$('snippet'), copy=$('copySnippet');
-copy.hidden=!navigator.clipboard?.writeText;
-copy.onclick=async()=>{
-  try{
-    await navigator.clipboard.writeText(snippet.textContent.trim());
-    copy.textContent='Copied';
-    updateText('copyStatus','CMake code copied.');
-  }catch{
-    snippet.focus();
-    updateText('copyStatus','Clipboard unavailable. Select and copy the CMake code.');
-  }
-};
+if(copy&&snippet){
+  copy.hidden=!navigator.clipboard?.writeText;
+  copy.onclick=async()=>{
+    try{
+      await navigator.clipboard.writeText(snippet.textContent.trim());
+      copy.textContent='Copied';
+      updateText('copyStatus','CMake code copied.');
+    }catch{
+      snippet.focus();
+      updateText('copyStatus','Clipboard unavailable. Select and copy the CMake code.');
+    }
+  };
+}
 boot().catch(failure);
