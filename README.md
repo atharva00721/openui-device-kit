@@ -4,7 +4,7 @@ Stream OpenUI Lang into native LVGL widgets. This independent renderer uses the 
 
 ## Run the Renderer entry
 
-From the repository root on Linux, use Node.js 22+, npm, Git, GNU Make, a C compiler, and a C++17 compiler. Install needs network access; both demos run locally without a model, account, or API key.
+From the repository root on Linux, use Node.js 22+, npm, Git, GNU Make, a C compiler, and a C++17 compiler. The desktop build and both local demos also build and run on macOS with Xcode Command Line Tools. Install needs network access; both demos run locally without a model, account, or API key.
 
 ```sh
 npm ci --ignore-scripts
