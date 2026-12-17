@@ -59,7 +59,7 @@ try {
   assert.deepEqual(await query('STATE'),[-1,1,-1,0]);
   const overview=await capture('overview');
   assert.notDeepEqual(focus,overview);
-  await render(layoutPrograms.overview.replace('DESK OVERVIEW','New ambient sensors').replace('260, " lx"','995, " lux"'));
+  await send('RESET\n');await render(layoutPrograms.overview.replace('DESK OVERVIEW','New ambient sensors').replace('260, " lx"','995, " lux"'));
   assert.notDeepEqual(overview,await capture('overview-edited'));
   console.log('PASS native nested layouts: changed ordering and edited labels/values paint different pixels; interrupted Focus cannot commit, retry preserves same-ID edit and geometry Apply commits once.');
 } finally {

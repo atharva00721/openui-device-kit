@@ -1,4 +1,14 @@
-# Spectre Panel
+# Spectre Panel SDK 0.1.0
+
+A reusable C++17 renderer library for LVGL. Embed it in your own display host
+with the versioned CMake target `Spectre::Panel`. The host provides input, ticks
+and frame data; the library renders native widgets and emits typed local
+action events. It does not require Desk, Node.js, the browser, or a model.
+
+**[Install and embed the SDK](sdk/)** · **[Public API and V1 wire format](sdk/CONTRACT.md)** ·
+**[Independent pump sensor example](sdk/examples/sensor/)**
+
+## Spectre Desk example
 
 **Edit a control while its UI streams in. Break the stream. Keep the edit, not the action.**
 
@@ -88,8 +98,6 @@ and a valid final panel before arming Apply. Output is bounded to 8,192
 characters and 90 seconds. Only mock SSE and local replay were tested, not
 a hosted model.
 
-The supported subset is one Panel with static Readout and History widgets,
-at most one Level and one Apply. Apply requires Level. History takes 1–18
-samples. Percentage values are rounded and clamped to 0–100. Use short ASCII
-labels. See `renderer.mjs` for the example and component schema. No general
-OpenUI queries or mutations, physical drivers, or ESP32 performance claims.
+The [composition guide](COMPOSITION.md) lists the Panel and Stack subsets,
+including nested native Card layouts and a local Apply action. The SDK is not
+a device driver or general OpenUI action runtime. See [platform verification](sdk/README.md#compatibility).
