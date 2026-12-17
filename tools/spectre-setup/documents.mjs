@@ -27,7 +27,21 @@ export async function readSource(path){
   }finally{await f.close()}
 }
 
-export function prepareDocument(input,{display='esp32s3-headless',device=false}={}){
+// Match the one-frame monochrome host's supported display grammar. The host
+// also checks exact glyph measurements; structure alone cannot prove fit.
+function checkTiny(frame){
+  const [description,...rows]=frame.trimEnd().split('\n');
+  const title=description.slice('BEGIN|'.length);
+  rows.pop(); // validated final END|1
+  const text=row=>/^TEXT\|[^|]+\|[012]$/.test(row??'');
+  const readout=row=>/^READOUT\|[^|]+\|[^|]+\|[^|]*$/.test(row??'');
+  if(rows.length===1&&readout(rows[0]))return;
+  if(rows.length===5&&rows[0]==='COMPOSE'&&/^GROUP\|Stack\|column\|\d+\|$/.test(rows[1])&&
+    text(rows[2])&&rows[4]==='CLOSE'&&(text(rows[3])||(readout(rows[3])&&rows[3].split('|')[1]===title)))return;
+  throw Error('The 128×64 profile supports one distance and one short status. Use the HC-SR04 recipe or a supported tiny text/readout layout.');
+}
+
+export function prepareDocument(input,{display='esp32s3-headless',device=false,tiny=false}={}){
   if(typeof input!=='string'||Buffer.byteLength(input)>MAX_SOURCE)throw Error('Keep the OpenUI source at or under 8,192 UTF-8 bytes.');
   const source=input.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').trim();
   if(!source)throw Error('The OpenUI file is empty.');
@@ -46,6 +60,7 @@ export function prepareDocument(input,{display='esp32s3-headless',device=false}=
   const bytes=Buffer.byteLength(frame);
   if(!/^BEGIN\|/.test(frame)||!frame.endsWith('END|1\n')||bytes>FRAME_BYTES)
     throw Error('The resulting Spectre frame is incomplete or over the device’s 8,192-byte limit.');
+  if(tiny)checkTiny(frame);
   if(device&&/(?:^|\n)(LEVEL|APPLY)\|/.test(frame))
     throw Error('Device setup sends read-only layouts. Remove Level and Apply actions, or use the local preview instead.');
   const proof=digest('spectre-setup/hold-v1\0'+display+'\0'+frame);

@@ -9,7 +9,9 @@ import { liveOptions, streamPanel, renderSSE } from './live.mjs';
 
 const live=process.argv[2]==='--live';
 const fault=process.argv[2]==='--fault-demo';
-const setupPreview=process.argv[2]==='--setup-preview';
+const setupMono=process.argv[2]==='--setup-mono-preview';
+const setupPreview=setupMono||process.argv[2]==='--setup-preview';
+const previewWidth=setupMono?128:480,previewHeight=setupMono?64:360;
 if(setupPreview&&!process.argv[3])throw Error('Expected the validated local preview file.');
 const prompt=process.argv.slice(3).join(' ').trim();
 if(live&&!prompt)throw Error('Usage: npm start -- --live "Describe the panel"');
@@ -21,10 +23,34 @@ let waitingForViewer=fault;
 const cancel=new AbortController();
 const dir=await mkdtemp(join(tmpdir(),'spectre-panel-'));
 const file=join(dir,'frame.ppm');
-const panel=spawn('./.build/panel',[file],{stdio:['pipe','inherit','inherit'],env:{}});
-panel.on('error',e=>{console.error('Build the renderer first: make deps && make -j4',e.message);process.exitCode=1;cleanup();});
-const write=s=>{if(panel.stdin.writable)panel.stdin.write(s);};
+const panel=spawn(setupMono?'./.build/panel-mono':'./.build/panel',[file],{stdio:['pipe','inherit','inherit'],env:{}});
 panel.stdin.on('error',()=>{});
+if(setupMono){
+  // The mono host is one-shot. Fail before binding HTTP if the native glyph
+  // measurements reject the layout; the completed host need not stay open.
+  try{
+    const rendered=new Promise((resolve,reject)=>{
+      const deadline=setTimeout(()=>{
+        panel.kill('SIGKILL');
+        reject(Error('The local 128×64 native renderer did not finish in time.'));
+      },5000);
+      panel.once('error',error=>{clearTimeout(deadline);reject(error)});
+      panel.once('exit',code=>{
+        clearTimeout(deadline);
+        if(code===0)resolve();
+        else reject(Error('The complete document did not fit the 128×64 native screen.'));
+      });
+    });
+    panel.stdin.end(setupFrame);
+    await rendered;
+    view.source=programSource;
+  }catch(error){
+    await rm(dir,{recursive:true,force:true});
+    console.error('Local OLED preview: '+error.message);
+    process.exit(2);
+  }
+}else panel.on('error',e=>{console.error('Build the renderer first: make deps && make -j4',e.message);process.exitCode=1;cleanup();});
+const write=s=>{if(panel.stdin.writable)panel.stdin.write(s);};
 let sequence=0;
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 function showFrame(frame,source){view.source=source;write(frame);}
@@ -81,13 +107,13 @@ const html=`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="vie
 *{box-sizing:border-box}body{min-height:100vh;display:grid;place-items:center;margin:0;background:#0b111b;color:#eaf2f8;font:16px system-ui}
 main{padding:25px;width:min(100vw,560px)}h1{font-size:38px;letter-spacing:-1.8px;margin:4px 0}
 p{color:#acbfd4;line-height:1.5;margin:8px 0 20px}small{color:#7deac7;font-weight:700;letter-spacing:2px}
-canvas{display:block;width:100%;height:auto;touch-action:${setupPreview?'pan-y':'none'};border:1px solid #344659;border-radius:15px}
+canvas{display:block;width:100%;height:auto;touch-action:${setupPreview?'pan-y':'none'};${setupMono?'image-rendering:pixelated;':''}border:1px solid #344659;border-radius:15px}
 button{margin-top:16px;background:#7deac7;color:#101723;border:0;border-radius:9px;padding:10px 16px;font:inherit;font-weight:700;cursor:pointer}
 button:disabled{opacity:.5;cursor:wait}output{margin-left:12px;color:#acbfd4}
 details{margin-top:16px;color:#acbfd4}summary{cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#7deac7;font-size:13px}
 </style><main><small>${setupPreview?'OPENUI RENDERER / LOCAL PREVIEW':'OPENUI RENDERER / LIVE SIMULATOR'}</small><h1>Spectre Panel</h1>
-<p>${setupPreview?'This is your validated OpenUI layout rendered by native LVGL. Preview only; no board, model, or network connection.':fault?'Move the slider now. This local stream will cut out. Retry when it fails: the incoming default is 15%, but your edit wins.':'Move the slider before the chart appears. Then apply it. The canvas displays LVGL pixels; the panel is not HTML.'}</p>
-<canvas width="480" height="360" aria-label="Native LVGL simulator display"></canvas>
+<p>${setupPreview?'This is your validated OpenUI layout rendered by native LVGL. Preview only; no board or model connection and no external network request.':fault?'Move the slider now. This local stream will cut out. Retry when it fails: the incoming default is 15%, but your edit wins.':'Move the slider before the chart appears. Then apply it. The canvas displays LVGL pixels; the panel is not HTML.'}</p>
+<canvas width="${previewWidth}" height="${previewHeight}" aria-label="Native LVGL simulator display"></canvas>
 <button type="button" ${setupPreview?'hidden':''} disabled>Replay stream</button><output aria-live="polite"></output>
 <details><summary>OpenUI source</summary><pre></pre></details></main><script>
 const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
@@ -100,10 +126,10 @@ async function inspect(){try{
   if(code.textContent!==state.source)code.textContent=state.source;
 }catch{}setTimeout(inspect,250);}
 inspect();
-const data=ctx.createImageData(480,360);
+const data=ctx.createImageData(${previewWidth},${previewHeight});
 async function tick(){try{
   const r=await fetch('/frame',{cache:'no-store'});if(r.ok){
-    const bytes=new Uint8Array(await r.arrayBuffer());const offset=bytes.length-(480*360*3);
+    const bytes=new Uint8Array(await r.arrayBuffer());const offset=bytes.length-(${previewWidth}*${previewHeight}*3);
     if(offset>=0){for(let i=0,j=offset;i<data.data.length;i+=4,j+=3){data.data[i]=bytes[j];data.data[i+1]=bytes[j+1];data.data[i+2]=bytes[j+2];data.data[i+3]=255;}ctx.putImageData(data,0,0);}
   }
 }catch{}setTimeout(tick,100);}
@@ -160,7 +186,7 @@ const server=createServer(async (req,res)=>{
 let closing=false;
 async function cleanup(){if(closing)return;closing=true;++sequence;cancel.abort();server.close();panel.stdin.end();await rm(dir,{recursive:true,force:true});}
 process.on('SIGINT',cleanup);process.on('SIGTERM',cleanup);
-panel.on('exit',cleanup);
+if(!setupMono)panel.on('exit',cleanup);
 server.listen(Number(process.env.PORT??4173),'127.0.0.1');await once(server,'listening');
 console.log('Spectre panel: http://127.0.0.1:'+server.address().port);
-if(panel.pid&&!fault){if(setupPreview)showFrame(setupFrame,programSource);else if(live)generate();else play();}
+if(!setupMono&&panel.pid&&!fault){if(setupPreview)showFrame(setupFrame,programSource);else if(live)generate();else play();}

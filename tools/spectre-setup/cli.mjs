@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { readSource, prepareDocument } from './documents.mjs';
-import { defaultDisplay, profileFor, profiles, enumerate, checkDevice, sendPrepared } from './workflow.mjs';
+import { defaultDisplay, profileFor, profiles, requireUsbProfile, enumerate, checkDevice, sendPrepared } from './workflow.mjs';
 import { previewDocument } from './preview.mjs';
 import { operatorHint } from '../spectre-usb/operations.mjs';
 
@@ -10,7 +10,7 @@ const specs={
   profiles:{count:0,flags:[]},
   list:{count:0,flags:[]},
   doctor:{count:0,flags:['port','display']},
-  generate:{count:0,flags:['sensor','display']},
+  generate:{count:0,flags:['sensor','display','readings']},
   validate:{count:1,flags:['display']},
   preview:{count:1,flags:['display']},
   send:{count:1,flags:['display','port','dry-run','confirm']},
@@ -19,7 +19,8 @@ const help=`Spectre device setup (local only)
   profiles
   list
   doctor [--port PATH] [--display PROFILE]
-  generate --sensor bme280 [--display PROFILE]   Print sample OpenUI
+  generate --sensor SENSOR [--display PROFILE] [--readings FILE|-]
+    Sensors: bme280 or hc-sr04. Readings are optional HC-SR04 JSON; default is replay.
   validate FILE [--display PROFILE]
   preview FILE [--display PROFILE]              Loopback LVGL; no USB
   send FILE --dry-run [--display PROFILE]        No port opened; prints confirmation
@@ -44,12 +45,12 @@ export function parseArgs(argv){
         throw Error('Unexpected or repeated option: '+arg+'. Use --help.');
       if(flag==='dry-run'){options[flag]=true;continue}
       const next=rest[++i];
-      if(!next||next.startsWith('-'))throw Error('Provide a value for '+arg+'.');
+      if(!next||(next.startsWith('-')&&!(flag==='readings'&&next==='-')))throw Error('Provide a value for '+arg+'.');
       options[flag]=next;
     }else files.push(arg);
   }
   if(files.length!==spec.count)throw Error(spec.count?'Provide one OpenUI file path.':'This command does not accept positional arguments.');
-  if(command==='generate'&&!options.sensor)throw Error('Specify --sensor bme280. For example: generate --sensor "BME280 room monitor".');
+  if(command==='generate'&&!options.sensor)throw Error('Specify --sensor bme280 or hc-sr04. For example: generate --sensor "BME280 room monitor".');
   if(command==='send'&&options['dry-run']&&options.confirm)throw Error('Do not supply --confirm on a dry run.');
   return {command,file:files[0],options};
 }
@@ -59,10 +60,17 @@ const loadSerial=()=>{
   try{return requireSerial('serialport').SerialPort}
   catch{throw Error('Install the USB host dependencies once: npm ci --prefix tools/spectre-usb. No port was opened.')}
 };
-const loadRecipe=async(query,profile)=>{
-  const {resolveSensor,bme280Source}=await import('../../examples/first-run/recipe.mjs');
-  resolveSensor(query);
-  return bme280Source({compact:profile.width<=240});
+const loadRecipe=async(query,profile,{readings,stdin})=>{
+  const {resolveSensor,generateStarter,readDistanceInput}=await import('../../examples/first-run/recipe.mjs');
+  const sensor=resolveSensor(query);
+  if(profile.previewOnly&&sensor!=='hc-sr04')
+    throw Error('The 128×64 preview profile currently supports only the HC-SR04 recipe.');
+  if(readings&&sensor!=='hc-sr04')
+    throw Error('--readings is supported only for an HC-SR04 distance snapshot.');
+  if(readings==='-'&&stdin.isTTY)
+    throw Error('Pipe a single HC-SR04 JSON snapshot to --readings -, or supply a JSON file.');
+  const snapshot=readings?await readDistanceInput(readings,{stdin}):undefined;
+  return generateStarter(sensor,{compact:profile.width<=240,tiny:!!profile.previewOnly,snapshot});
 };
 export async function runSetup(argv,{
   serial=loadSerial,
@@ -71,7 +79,8 @@ export async function runSetup(argv,{
   recipe=loadRecipe,
   print=console.log,
   platform=process.platform,
-  signal
+  signal,
+  stdin=process.stdin
 }={}){
   const {command,file,options={}}=parseArgs(argv);
   if(command==='help'){print(help);return}
@@ -82,6 +91,7 @@ export async function runSetup(argv,{
   }
   const display=options.display??defaultDisplay, profile=profileFor(display);
   const opts={path:options.port,display,platform,signal};
+  if(command==='send'||command==='doctor'&&options.port)requireUsbProfile(display);
   if(command==='list'||command==='doctor'&&!options.port){
     const result=await enumerate(await serial(),opts);
     print('Read-only USB enumeration. No port was opened.');
@@ -97,19 +107,21 @@ export async function runSetup(argv,{
     return result;
   }
   if(command==='generate'){
-    const doc=prepareDocument(await recipe(options.sensor,profile),{display,device:true});
+    const doc=prepareDocument(await recipe(options.sensor,profile,{readings:options.readings,stdin}),{display,device:!profile.previewOnly,tiny:profile.previewOnly});
     print(doc.source.trimEnd());
     return doc;
   }
-  const doc=prepareDocument(await input(resolve(file)),{display,device:command==='send'});
+  const doc=prepareDocument(await input(resolve(file)),{display,device:command==='send',tiny:profile.previewOnly});
   if(command==='validate'){
     print(`Valid supported OpenUI for ${display}: ${doc.bytes} bytes of final Spectre Frame V1.`);
+    if(profile.previewOnly)print('The native preview also checks exact glyph widths. This profile cannot send to a device.');
     return doc;
   }
   if(command==='preview'){
-    print(`Previewing validated source on the 480×360 desktop LVGL surface. Selected profile: ${display} (${profile.width}×${profile.height}).`);
+    const geometry=profile.previewOnly?'128×64 monochrome':'480×360';
+    print(`Previewing validated source on the ${geometry} desktop LVGL surface. Selected profile: ${display} (${profile.width}×${profile.height}).`);
     print('Open the loopback URL below. This is a local preview, not physical display output. Ctrl-C stops it.');
-    await preview(doc,{signal});
+    await preview(doc,{signal,mono:profile.previewOnly});
     return doc;
   }
   if(options['dry-run']){
