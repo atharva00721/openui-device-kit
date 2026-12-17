@@ -15,3 +15,5 @@ fi
   firmware/esp32s3/main/serial_v1.cpp sdk/src/panel.cpp sdk/src/bridge.cpp \
   "${objects[@]}" -lm -o .build/spectre-usb-peer
 node tools/spectre-usb/native-check.mjs .build/spectre-usb-peer
+node tools/spectre-setup/native-check.mjs .build/spectre-usb-peer
+node tools/spectre-setup/preview-check.mjs

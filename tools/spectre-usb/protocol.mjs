@@ -6,7 +6,7 @@ const uint=/^(0|[1-9]\d*)$/;
 const identity=/^[A-Za-z0-9._:-]{1,64}$/;
 const maxReply=480;
 const transportError=(code,message)=>Object.assign(Error(message),{code});
-const known=new Set(['HELLO','OK','STATE','ERR']);
+const known=new Set(['HELLO','CAPS','OK','STATE','ERR']);
 const statePhase=new Set(['idle','receiving','ready','interrupted']);
 
 export function crc32(input) {
@@ -101,7 +101,10 @@ export class UsbPanel {
       this.#pending={
         reject:error=>finish(error),
         reply:line=>{
-          if(line.startsWith('ERR|')){finish(Error('Device rejected '+out.split('|')[0]+': '+line));return;}
+          if(line.startsWith('ERR|')){
+            const code=out==='CAPS'&&line==='ERR|?|unknown-command'?'USB_CAPS_UNAVAILABLE':'USB_DEVICE_REJECTED';
+            finish(transportError(code,'Device rejected '+out.split('|')[0]+': '+line));return;
+          }
           try{finish(null,validate(line))}catch(error){
             // Do not reuse the session after an out-of-order or ambiguous reply.
             this.#fault=error;
@@ -127,11 +130,20 @@ export class UsbPanel {
       return {protocol:1,width:this.#width,height:this.#height,build:f[5]};
     }));
   }
-  start(id,{retry=false}={}) {
+  capabilities() {
+    return this.#locked(()=>this.#send('CAPS',line=>{
+      const [command,...names]=line.split('|');
+      if(command!=='CAPS'||!names.length||names.length>8||names.some(name=>!/^[a-z0-9-]{1,48}$/.test(name)))
+        throw transportError('USB_CAPS_INVALID','Invalid Spectre capability reply. No frame was sent.');
+      return names;
+    }));
+  }
+  start(id,{retry=false,hold=false}={}) {
+    if(retry&&hold)return Promise.reject(Error('Hold and retry are separate USB modes'));
     if(typeof id!=="string"||!identity.test(id))return Promise.reject(Error('Use a stable 1–64 character ASCII document ID'));
     return this.#locked(async()=>{
       if(!this.#width)throw Error('Call HELLO before opening a generation');
-      const gen=await this.#send('START|'+id+'|'+(retry?'retry':'fresh'),line=>{
+      const gen=await this.#send('START|'+id+'|'+(hold?'hold':retry?'retry':'fresh'),line=>{
         const f=line.split('|');
         if(f.length!==3||f[0]!=='OK'||f[1]!=='START')throw Error('Malformed START acknowledgment');
         return number(f[2],1,Number.MAX_SAFE_INTEGER);

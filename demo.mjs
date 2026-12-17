@@ -9,11 +9,14 @@ import { liveOptions, streamPanel, renderSSE } from './live.mjs';
 
 const live=process.argv[2]==='--live';
 const fault=process.argv[2]==='--fault-demo';
+const setupPreview=process.argv[2]==='--setup-preview';
+if(setupPreview&&!process.argv[3])throw Error('Expected the validated local preview file.');
 const prompt=process.argv.slice(3).join(' ').trim();
 if(live&&!prompt)throw Error('Usage: npm start -- --live "Describe the panel"');
 const options=live?liveOptions(process.env):null;
-let programSource=(live||fault)?null:process.argv[2]?await readFile(process.argv[2],'utf8'):demoProgram;
-const view={mode:'Replay',source:'',canReplay:!!programSource,canRetry:false,local:fault};
+let programSource=(live||fault)?null:process.argv[2]?await readFile(process.argv[setupPreview?3:2],'utf8'):demoProgram;
+const setupFrame=setupPreview?decoder()(programSource,true):null;
+const view={mode:setupPreview?'Validated local preview':'Replay',source:'',canReplay:!!programSource&&!setupPreview,canRetry:false,local:fault};
 let waitingForViewer=fault;
 const cancel=new AbortController();
 const dir=await mkdtemp(join(tmpdir(),'spectre-panel-'));
@@ -78,14 +81,14 @@ const html=`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="vie
 *{box-sizing:border-box}body{min-height:100vh;display:grid;place-items:center;margin:0;background:#0b111b;color:#eaf2f8;font:16px system-ui}
 main{padding:25px;width:min(100vw,560px)}h1{font-size:38px;letter-spacing:-1.8px;margin:4px 0}
 p{color:#acbfd4;line-height:1.5;margin:8px 0 20px}small{color:#7deac7;font-weight:700;letter-spacing:2px}
-canvas{display:block;width:100%;height:auto;touch-action:none;border:1px solid #344659;border-radius:15px}
+canvas{display:block;width:100%;height:auto;touch-action:${setupPreview?'pan-y':'none'};border:1px solid #344659;border-radius:15px}
 button{margin-top:16px;background:#7deac7;color:#101723;border:0;border-radius:9px;padding:10px 16px;font:inherit;font-weight:700;cursor:pointer}
 button:disabled{opacity:.5;cursor:wait}output{margin-left:12px;color:#acbfd4}
 details{margin-top:16px;color:#acbfd4}summary{cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#7deac7;font-size:13px}
-</style><main><small>OPENUI RENDERER / LIVE SIMULATOR</small><h1>Spectre Panel</h1>
-<p>${fault?'Move the slider now. This local stream will cut out. Retry when it fails: the incoming default is 15%, but your edit wins.':'Move the slider before the chart appears. Then apply it. The canvas displays LVGL pixels; the panel is not HTML.'}</p>
+</style><main><small>${setupPreview?'OPENUI RENDERER / LOCAL PREVIEW':'OPENUI RENDERER / LIVE SIMULATOR'}</small><h1>Spectre Panel</h1>
+<p>${setupPreview?'This is your validated OpenUI layout rendered by native LVGL. Preview only; no board, model, or network connection.':fault?'Move the slider now. This local stream will cut out. Retry when it fails: the incoming default is 15%, but your edit wins.':'Move the slider before the chart appears. Then apply it. The canvas displays LVGL pixels; the panel is not HTML.'}</p>
 <canvas width="480" height="360" aria-label="Native LVGL simulator display"></canvas>
-<button type="button" disabled>Replay stream</button><output aria-live="polite"></output>
+<button type="button" ${setupPreview?'hidden':''} disabled>Replay stream</button><output aria-live="polite"></output>
 <details><summary>OpenUI source</summary><pre></pre></details></main><script>
 const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
 const replay=document.querySelector('button'),statusText=document.querySelector('output'),code=document.querySelector('pre');
@@ -108,6 +111,7 @@ tick();let down=false,chain=Promise.resolve();
 const send=(e,on)=>{const r=canvas.getBoundingClientRect();const x=Math.round((e.clientX-r.left)*480/r.width),y=Math.round((e.clientY-r.top)*360/r.height);
   chain=chain.then(()=>fetch('/pointer?x='+x+'&y='+y+'&down='+Number(on),{method:'POST'})).catch(()=>{});
 };
+if(!${setupPreview}) {
 canvas.onpointerdown=e=>{down=true;canvas.setPointerCapture(e.pointerId);send(e,true)};
 canvas.onpointermove=e=>{if(down)send(e,true)};
 canvas.onpointerup=canvas.onpointercancel=e=>{down=false;send(e,false)};
@@ -115,6 +119,7 @@ replay.onclick=()=>{
   replay.disabled=true;
   fetch(replay.textContent.startsWith('Retry')?'/retry':'/replay',{method:'POST'});
 };
+}
 </script>`;
 const server=createServer(async (req,res)=>{
   try{
@@ -130,7 +135,7 @@ const server=createServer(async (req,res)=>{
     if(url.pathname==='/frame'&&req.method==='GET'){
       const body=await readFile(file);res.writeHead(200,{'Content-Type':'application/octet-stream','Cache-Control':'no-store'}).end(body);return;
     }
-    if(req.method==='POST'&&req.headers['sec-fetch-site']!=='cross-site'){
+    if(!setupPreview&&req.method==='POST'&&req.headers['sec-fetch-site']!=='cross-site'){
       if(url.pathname==='/retry'){
         if(req.headers.origin!=='http://'+req.headers.host){res.writeHead(403).end();return;}
         if(!view.canRetry){res.writeHead(409).end();return;}
@@ -158,4 +163,4 @@ process.on('SIGINT',cleanup);process.on('SIGTERM',cleanup);
 panel.on('exit',cleanup);
 server.listen(Number(process.env.PORT??4173),'127.0.0.1');await once(server,'listening');
 console.log('Spectre panel: http://127.0.0.1:'+server.address().port);
-if(panel.pid&&!fault){if(live)generate();else play();}
+if(panel.pid&&!fault){if(setupPreview)showFrame(setupFrame,programSource);else if(live)generate();else play();}

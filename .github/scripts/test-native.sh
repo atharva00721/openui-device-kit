@@ -62,4 +62,6 @@ node native-live.mjs
   tools/spectre-usb/native-peer.cpp firmware/esp32s3/main/serial_v1.cpp \
   "${archives[@]}" -lm -o "$scratch/usb-peer"
 node tools/spectre-usb/native-check.mjs "$scratch/usb-peer"
+node tools/spectre-setup/native-check.mjs "$scratch/usb-peer"
+node tools/spectre-setup/preview-check.mjs
 echo "::endgroup::"
