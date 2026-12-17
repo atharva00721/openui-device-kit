@@ -583,7 +583,10 @@ function compose(root,done,readSources){
   }
   const title=cardRoot?'OPENUI CARD':root.props.title==null?'SPECTRE DESK':checkStaticText(root.props.title,'Stack title');
   const frame=['BEGIN|'+title,'COMPOSE',...records,'END|'+Number(done)].join('\n')+'\n';
-  if(done)require(frame.length<=maxFrameBytes,`${root.typeName} native frame exceeds ${maxFrameBytes} bytes; reduce widget count or inline image data`);
+  if(frame.length>maxFrameBytes){
+    if(done)throw Error(`${root.typeName} native frame exceeds ${maxFrameBytes} bytes; reduce widget count or inline image data`);
+    return null;
+  }
   return frame;
 }
 
@@ -637,12 +640,18 @@ export function decoder(){
     }
     const nodes=Array.isArray(root.props.widgets)?root.props.widgets:[];
     if(done)validateLayout(root.props.title,nodes);
-    const frame=['BEGIN|'+safe(root.props.title),...nodes.slice(0,8).flatMap(n=>{
+    // Keep the bounded incremental preview, but never silently omit a
+    // validated widget from a final frame that fits the native viewport.
+    const visible=done?nodes:nodes.slice(0,8);
+    const frame=['BEGIN|'+safe(root.props.title),...visible.flatMap(n=>{
       if(!n || n.type!=='element' || n.partial) return [];
       const rec=widgetRecord(n);
       return rec?[rec]:[];
     }),'END|'+Number(done)].join('\n')+'\n';
-    if(done&&frame.length>maxFrameBytes)throw Error(`${root.typeName} native frame exceeds ${maxFrameBytes} bytes; reduce widget count or inline image data`);
+    if(frame.length>maxFrameBytes){
+      if(done)throw Error(`${root.typeName} native frame exceeds ${maxFrameBytes} bytes; reduce widget count or inline image data`);
+      return null;
+    }
     return frame;
   };
 }
