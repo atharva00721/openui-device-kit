@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Spectre BME280 sample replay v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "source", "samples"],
+  "properties": {
+    "schema": { "const": "spectre.bme280.replay.v1" },
+    "source": { "const": "sample-replay" },
+    "samples": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 18,
+      "description": "elapsedMs starts at zero and must increase; the generator checks ordering.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["elapsedMs", "temperatureC", "humidityRhPct", "pressureHpa"],
+        "properties": {
+          "elapsedMs": { "type": "integer", "minimum": 0, "maximum": 3600000 },
+          "temperatureC": { "type": "number", "minimum": -40, "maximum": 85 },
+          "humidityRhPct": { "type": "number", "minimum": 0, "maximum": 100 },
+          "pressureHpa": { "type": "number", "minimum": 300, "maximum": 1100 }
+        }
+      }
+    }
+  }
+}

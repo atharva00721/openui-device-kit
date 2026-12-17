@@ -1,0 +1,7 @@
+root = Stack([notice, readings, trace], "column", "m", "BME280 MONITOR")
+notice = TextContent("SAMPLE REPLAY / NO SENSOR", "small-heavy")
+temp = Readout("TEMPERATURE", 22.4, " C")
+humidity = Readout("HUMIDITY (RH)", 46, "%")
+pressure = Readout("PRESSURE", 1013.2, " hPa")
+readings = Card([temp, humidity, pressure], "outline", "row", "m")
+trace = History("RELATIVE HUMIDITY TRACE (%)", [43, 44, 45, 47, 48, 46])
