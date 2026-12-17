@@ -1,4 +1,4 @@
-# Spectre Panel v0.1 API contract
+# OpenUI Device Kit · C++ API contract v0.1
 
 `<spectre/panel.hpp>`, `Spectre::Panel`, C++17, LVGL 9.4. The core
 accepts versioned, bounded frame snapshots; OpenUI Lang and SSE parsing stays
