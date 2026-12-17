@@ -1,7 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { decoder } from '../../renderer.mjs';
 import { pumpFixtures, pumpSource, departures, departureSource } from './fixtures.mjs';
 
 const wasmUrl = new URL('../site/panel.wasm', import.meta.url);
@@ -10,6 +9,9 @@ const hasWebBuild =
   existsSync(new URL('../renderer.mjs', import.meta.url)) &&
   existsSync(new URL('../live-web.mjs', import.meta.url)) &&
   existsSync(new URL('../node_modules/@bjorn3/browser_wasi_shim/package.json', import.meta.url));
+// Use the same renderer copy and lockfile as the web app when built. The
+// root-only test run still exercises these parser assertions without WASM.
+const { decoder } = await import(hasWebBuild ? '../renderer.mjs' : '../../renderer.mjs');
 const skipWebBuild = !hasWebBuild && 'run bash web/build.sh first';
 const binary = hasWebBuild ? readFileSync(wasmUrl) : null;
 const { panel } = hasWebBuild ? await import('../core.mjs') : {};
