@@ -3,31 +3,35 @@ import { once } from 'node:events';
 import { readFile, mkdtemp, rm } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { decoder, demoProgram } from './renderer.mjs';
 import { liveOptions, streamPanel, renderSSE } from './live.mjs';
 
-if (process.argv[2] === '--fault-demo') {
-  await import('./tools/renderer-judge/desktop.mjs');
+export async function runDemo(argv = process.argv.slice(2), env = process.env) {
+if (argv[0] === '--fault-demo') {
+  const { runFaultDemo } = await import('./tools/renderer-judge/desktop.mjs');
+  return runFaultDemo(env);
 } else {
-const live=process.argv[2]==='--live';
-const fault=process.argv[2]==='--fault-demo';
-const setupMono=process.argv[2]==='--setup-mono-preview';
-const setupPreview=setupMono||process.argv[2]==='--setup-preview';
-const localFile=!!process.argv[2]&&!live&&!setupPreview;
+const live=argv[0]==='--live';
+const fault=argv[0]==='--fault-demo';
+const setupMono=argv[0]==='--setup-mono-preview';
+const setupPreview=setupMono||argv[0]==='--setup-preview';
+const localFile=!!argv[0]&&!live&&!setupPreview;
 const previewWidth=setupMono?128:480,previewHeight=setupMono?64:360;
-if(setupPreview&&!process.argv[3])throw Error('Expected the validated local preview file.');
-const prompt=process.argv.slice(3).join(' ').trim();
+if(setupPreview&&!argv[1])throw Error('Expected the validated local preview file.');
+const prompt=argv.slice(1).join(' ').trim();
 if(live&&!prompt)throw Error('Usage: npm start -- --live "Describe the panel"');
-const options=live?liveOptions(process.env):null;
-let programSource=(live||fault)?null:process.argv[2]?await readFile(process.argv[setupPreview?3:2],'utf8'):demoProgram;
+const options=live?liveOptions(env):null;
+let programSource=(live||fault)?null:argv[0]?await readFile(argv[setupPreview?1:0],'utf8'):demoProgram;
 const setupFrame=setupPreview?decoder()(programSource,true):null;
 const view={mode:setupPreview?'Validated local preview':'Replay',source:'',canReplay:!!programSource&&!setupPreview,canRetry:false,local:fault};
 let waitingForViewer=fault;
 const cancel=new AbortController();
 const dir=await mkdtemp(join(tmpdir(),'spectre-panel-'));
 const file=join(dir,'frame.ppm');
-const panel=spawn(setupMono?'./.build/panel-mono':'./.build/panel',[file],{stdio:['pipe','inherit','inherit'],env:{}});
+const panelBin=env.OPENUI_LVGL_PANEL||fileURLToPath(new URL(setupMono?'./.build/panel-mono':'./.build/panel',import.meta.url));
+const panel=spawn(panelBin,[file],{stdio:['pipe','inherit','inherit'],env:{}});
 panel.stdin.on('error',()=>{});
 if(setupMono){
   // The mono host is one-shot. Fail before binding HTTP if the native glyph
@@ -162,7 +166,10 @@ const server=createServer(async (req,res)=>{
       res.writeHead(403).end();return;
     }
     const url=new URL(req.url,'http://localhost');
-    if(url.pathname==='/'&&req.method==='GET'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end(html);return;}
+    if(url.pathname==='/'&&(req.method==='GET'||req.method==='HEAD')){
+      res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});
+      res.end(req.method==='HEAD'?undefined:html);return;
+    }
     if(url.pathname==='/stream'&&req.method==='GET'){
       if(waitingForViewer){waitingForViewer=false;generate();}
       res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify(view));return;
@@ -196,7 +203,12 @@ let closing=false;
 async function cleanup(){if(closing)return;closing=true;++sequence;cancel.abort();server.close();panel.stdin.end();await rm(dir,{recursive:true,force:true});}
 process.on('SIGINT',cleanup);process.on('SIGTERM',cleanup);
 if(!setupMono)panel.on('exit',cleanup);
-server.listen(Number(process.env.PORT??4173),'127.0.0.1');await once(server,'listening');
+server.listen(Number(env.PORT??4173),'127.0.0.1');await once(server,'listening');
 console.log('Spectre panel: http://127.0.0.1:'+server.address().port);
 if(!setupMono&&panel.pid&&!fault){if(setupPreview)showFrame(setupFrame,programSource);else if(live)generate();else play();}
+}
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  await runDemo();
 }

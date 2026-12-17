@@ -1,18 +1,21 @@
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createReadStream } from 'node:fs';
-import { access, mkdtemp, rm } from 'node:fs/promises';
+import { access, mkdtemp, rm, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
+import { fileURLToPath } from 'node:url';
 import { playJudgeStream } from './stream.mjs';
 
-try{await access('./.build/panel')}
+export async function runFaultDemo(env = process.env) {
+const panelBin = env.OPENUI_LVGL_PANEL || fileURLToPath(new URL('../../.build/panel', import.meta.url));
+try{await access(panelBin)}
 catch{throw Error('Build the native LVGL renderer first: make deps && make -j4');}
 const dir=await mkdtemp(join(tmpdir(),'spectre-renderer-judge-'));
 const pixels=join(dir,'frame.ppm');
-const panel=spawn('./.build/panel',[pixels],{stdio:['pipe','pipe','inherit'],env:{}});
+const panel=spawn(panelBin,[pixels],{stdio:['pipe','pipe','inherit'],env:{}});
 const stop=new AbortController();
 const view={phase:'idle',source:'',level:-1,ready:false,applied:-1,commits:0,geometry:[],terminal:[]};
 let releaseStream=null,closing=false;
@@ -155,14 +158,14 @@ canvas.onkeydown=e=>{
 };
 </script>`;
 
-import { stat } from 'node:fs/promises';
 const server=createServer(async(req,res)=>{
   try{
     const host=req.headers.host;
     if(!['127.0.0.1','localhost'].some(name=>host===name+':'+server.address().port)){res.writeHead(403).end();return;}
     const url=new URL(req.url,'http://localhost');
-    if(req.method==='GET'&&url.pathname==='/'){
-      res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store'}).end(html);return;
+    if((req.method==='GET'||req.method==='HEAD')&&url.pathname==='/'){
+      res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store'});
+      res.end(req.method==='HEAD'?undefined:html);return;
     }
     if(req.method==='GET'&&url.pathname==='/stream'){
       res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'}).end(JSON.stringify(view));return;
@@ -198,6 +201,11 @@ async function finish(){
 process.once('SIGINT',finish);process.once('SIGTERM',finish);
 panel.once('error',error=>{console.error(error.message);process.exitCode=1;void finish();});
 panel.once('exit',code=>{if(!closing&&code)process.exitCode=1;void finish();});
-server.listen(Number(process.env.PORT??4173),'127.0.0.1');await once(server,'listening');
+server.listen(Number(env.PORT??4173),'127.0.0.1');await once(server,'listening');
 console.log('Spectre panel: http://127.0.0.1:'+server.address().port);
 state();
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  await runFaultDemo();
+}

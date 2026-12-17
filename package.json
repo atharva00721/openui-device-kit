@@ -1,1 +1,19 @@
-{"name":"spectre-panel","version":"0.1.0","private":true,"type":"module","scripts":{"start":"node demo.mjs","setup":"node tools/spectre-setup/cli.mjs","test":"node --test"},"dependencies":{"@openuidev/lang-core":"1.3.0","zod":"^4.1.0"}}
+{
+  "name": "spectre-panel",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "openui-lvgl": "bin/openui-lvgl.mjs"
+  },
+  "scripts": {
+    "start": "node demo.mjs",
+    "setup": "node tools/spectre-setup/cli.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@openuidev/lang-core": "1.3.0",
+    "zod": "^4.1.0"
+  }
+}
+
