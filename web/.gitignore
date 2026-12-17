@@ -11,3 +11,5 @@
 /site/app.js
 /site/.vercel/
 /site/attention/app.js
+/site/examples/app.js
+/site/scenes/*.png

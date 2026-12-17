@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#14161d">
+<meta name="description" content="Try three different uses of the Spectre Panel native renderer.">
+<title>Examples · Spectre Panel</title>
+<link rel="icon" href="/mark.svg">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/examples/exhibits.css">
+<script type="module" src="/examples/app.js"></script>
+</head>
+<body class="recovery-site exhibit-site" data-exhibit="gallery">
+<div class="shell">
+<header>
+  <a class="brand" href="/" aria-label="Spectre Panel home"><img width="22" height="22" alt="" src="/mark.svg">Spectre<span>Panel</span></a>
+  <nav aria-label="Site navigation"><a href="/examples/" aria-current="page">Examples</a><a href="/components/">Components</a><a href="/examples/recovery/">Recovery Lab</a></nav>
+</header>
+<main id="exhibit-main">
+<section class="exhibit-intro gallery-intro" aria-labelledby="exhibit-title">
+  <div class="eyebrow"><span class="registration" aria-hidden="true"></span> THE APPLICATION LIBRARY</div>
+  <h1 id="exhibit-title">Small screens.<br><span>Real applications.</span></h1>
+  <p>Different jobs for the same LVGL renderer: monitor a test bench, read a departure board, or find an agent handoff.</p>
+</section>
+<section class="example-feed" aria-label="Native application examples">
+  <article class="showcase">
+    <div class="sample-device sample-pump"><canvas width="480" height="360" data-preview="pump" role="img" aria-label="Native Pump Bench preview: pressure readings, chart, and alarm threshold.">Native Pump Bench preview</canvas></div>
+    <div class="showcase-copy">
+      <div class="eyebrow">01 / INTERACTIVE CONTROL</div>
+      <h2>Pump Bench</h2>
+      <p>Watch outlet pressure rise, choose an alarm limit, and save it on the native panel. Nothing controls a real pump.</p>
+      <a class="exhibit-cta" href="/examples/pump-bench/">Open Pump Bench <span aria-hidden="true">→</span></a>
+    </div>
+  </article>
+  <article class="showcase flip">
+    <div class="sample-device sample-board"><canvas width="480" height="360" data-preview="departure" role="img" aria-label="Native Departures preview: service times and a Juniper delay.">Native Departures preview</canvas></div>
+    <div class="showcase-copy">
+      <div class="eyebrow">02 / READ-ONLY FEED</div>
+      <h2>Departures</h2>
+      <p>Replay a delayed service update. The terminal board keeps its last confirmed schedule while the new stream is arriving.</p>
+      <a class="exhibit-cta" href="/examples/departures/">Open Departures <span aria-hidden="true">→</span></a>
+    </div>
+  </article>
+  <article class="showcase-queue">
+    <div>
+      <div class="eyebrow">03 / ATTENTION QUEUE</div>
+      <h2>Needs me</h2>
+      <p>One place for the agent decisions and CI blockers that need your attention. Replayed duplicates do not add rows; stale items cannot link to a decision.</p>
+    </div>
+    <a class="exhibit-cta" href="/attention/">Open Needs me <span aria-hidden="true">→</span></a>
+  </article>
+  <div class="gallery-end"><a href="/examples/recovery/">Run the interrupted-stream drill</a><span id="galleryStatus" role="status"></span></div>
+</section>
+<footer><span>Native LVGL in your browser. Synthetic data. No accounts connected.</span><a href="/licenses.txt">Licenses</a></footer>
+</main>
+</div>
+</body>
+</html>

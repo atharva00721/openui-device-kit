@@ -3,23 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#eeefef">
+<meta name="theme-color" content="#171923">
 <meta name="description" content="A glanceable queue that tells you what needs your attention, not everything that's running.">
 <title>Needs me · Spectre Desk</title>
 <link rel="icon" href="../mark.svg">
-<link rel="stylesheet" href="../style.css"><link rel="stylesheet" href="./queue.css">
+<link rel="stylesheet" href="../style.css"><link rel="stylesheet" href="./queue.css"><link rel="stylesheet" href="/examples/exhibits.css">
 <script type="module" src="./app.js"></script>
 </head>
-<body>
+<body class="recovery-site exhibit-site queue-exhibit">
 <div class="shell">
 <header>
  <a class="brand" href="../" aria-label="Spectre Desk home"><img width="23" height="23" alt="" src="../mark.svg">Spectre<span>Desk</span></a>
- <nav aria-label="Demo navigation"><a href="../">Display lab</a><a href="../demo.mp4" class="film">Watch recovery</a></nav>
+ <nav aria-label="Demo navigation"><a href="/examples/">Examples</a><a href="/examples/recovery/">Recovery Lab</a></nav>
 </header>
 <main id="queue">
-<section class="intro">
- <div><div class="eyebrow"><span class="registration" aria-hidden="true"></span> SP / 02 &nbsp; • &nbsp; ATTENTION QUEUE</div><h1>What <span>needs me?</span></h1></div>
- <p>Agents and builds run in the background. Open this when something actually needs your judgment.</p>
+<section class="intro exhibit-intro">
+ <div><div class="eyebrow"><span class="registration" aria-hidden="true"></span> 03 / ATTENTION QUEUE</div><h1>What <span>needs me?</span></h1></div>
+ <p>A read-only queue for agent decisions and CI blockers. Open the exact source context, or test how the queue handles repeat and stale events.</p>
 </section>
 <div class="lab" aria-label="Attention desk simulator">
  <section class="bench" aria-label="LVGL queue display">

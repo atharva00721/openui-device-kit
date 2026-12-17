@@ -16,8 +16,7 @@ cp ../{renderer.mjs,lv_conf.h} .
 python3 adapt.py
 make -s -j"${JOBS:-4}"
 npm ci --ignore-scripts --no-fund --no-audit
-node_modules/.bin/esbuild app.mjs --bundle --minify --platform=browser --format=esm --outfile=site/app.js
-node_modules/.bin/esbuild attention/browser.mjs --bundle --minify --platform=browser --format=esm --outfile=site/attention/app.js
+bash bundle.sh
 npm test
 bash notices.sh
 if [[ $# -gt 0 ]]; then

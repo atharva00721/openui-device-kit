@@ -25,7 +25,7 @@ file. Rows and columns are native LVGL flex layouts.
 
 - `root = Panel(title, widgets)` is the original compact panel. It fits at
   most **five** rows: three Readouts, one Level, and one Apply.
-- `root = Stack(children, direction?, gap?)` supports nested `Stack` and
+- `root = Stack(children, direction?, gap?, title?)` supports nested `Stack` and
   `Card(children, variant?, direction?, gap?)`. Use `"row"` or `"column"`
   layouts and `"none"`, `"xs"`, `"s"`, `"m"`, `"l"`, or `"xl"` gaps.
   Card variants in this renderer are default, `"outline"`, and `"ghost"`.
@@ -40,6 +40,8 @@ file. Rows and columns are native LVGL flex layouts.
   OpenUI's action syntax. Buttons without an action are disabled. Other
   actions are unsupported. The browser lab can render a touched Level before
   completion but never permits a commit until the stream finishes cleanly.
+- The fourth root-only Stack argument is an optional, static display title.
+  Existing untitled Stack documents keep the default title.
 - A Stack tree can contain up to **30 nodes**, including the root and groups,
   with up to five levels below the root. It scrolls vertically when needed
   within the **480×360** canvas. Use short ASCII labels. This subset does not

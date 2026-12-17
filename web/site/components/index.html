@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#14161d">
+<meta name="description" content="Try the supported Spectre Panel OpenUI components in real LVGL.">
+<title>Components · Spectre Panel</title>
+<link rel="icon" href="/mark.svg">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/examples/exhibits.css">
+<script type="module" src="/examples/app.js"></script>
+</head>
+<body class="recovery-site exhibit-site" data-exhibit="components">
+<div class="shell">
+<header>
+ <a class="brand" href="/" aria-label="Spectre Panel home"><img width="22" height="22" alt="" src="/mark.svg">Spectre<span>Panel</span></a>
+ <nav aria-label="Site navigation"><a href="/examples/">Examples</a><a href="/components/" aria-current="page">Components</a><a href="/examples/recovery/">Recovery Lab</a></nav>
+</header>
+<main>
+<section class="exhibit-intro" aria-labelledby="exhibit-title">
+ <div class="eyebrow">THE SUPPORTED OPENUI SUBSET</div>
+ <h1 id="exhibit-title">Components</h1>
+ <p>Choose a component to see the native LVGL result and the exact OpenUI document behind it.</p>
+</section>
+<div class="component-picker" role="group" aria-label="Select component preview">
+ <button type="button" data-widget="readouts" aria-pressed="true" disabled>Readout</button>
+ <button type="button" data-widget="history" aria-pressed="false" disabled>History</button>
+ <button type="button" data-widget="layout" aria-pressed="false" disabled>Stack and Card</button>
+ <button type="button" data-widget="tables" aria-pressed="false" disabled>Table and Col</button>
+ <button type="button" data-widget="controls" aria-pressed="false" disabled>Level and Apply</button>
+</div>
+<div class="exhibit-grid">
+ <section class="display-zone" aria-label="Native component preview">
+  <div class="display-caption"><span>COMPONENT PREVIEW</span><span>Native LVGL</span></div>
+  <div class="exhibit-monitor component-monitor"><canvas id="exhibitScreen" tabindex="0" width="480" height="360" aria-label="Native component preview. In Level and Apply, arrow keys adjust the slider and Enter saves the local value.">Native component preview, derived from the displayed source.</canvas></div>
+ </section>
+ <section class="experiment component-details" aria-labelledby="componentName">
+  <div class="eyebrow">OPENUI DOCUMENT</div>
+  <h2 id="componentName">Readout</h2>
+  <p id="componentSummary">Starting the local display…</p>
+  <pre id="componentSource" tabindex="0" aria-label="OpenUI source"></pre>
+  <div id="componentControls" hidden>
+   <div class="limit-control"><label for="componentValue">Adjust level</label><input type="range" min="0" max="100" value="40" id="componentValue"><output for="componentValue" id="componentOutput">—</output></div>
+   <button class="primary" type="button" id="componentApply">Save level locally</button>
+   <p role="status" id="componentResult"></p>
+  </div>
+  <p id="result" role="status"></p>
+ </section>
+</div>
+<section class="schedule component-notes" aria-labelledby="limits-title">
+ <h2 id="limits-title">What this renderer supports</h2>
+ <p>Layouts with Stack and Card, native text, readings, history, a bounded read-only table and one interactive Level with a local Apply action. No queries, mutations, reactive bindings, arbitrary actions, or general OpenUI compatibility.</p>
+ <a class="exhibit-cta" href="/examples/recovery/#playground">Write your own document in the Recovery Lab</a>
+</section>
+<noscript><p>Enable JavaScript to run the local WebAssembly component previews.</p></noscript>
+<footer><span>Real LVGL in WebAssembly. All edits and actions stay in the simulator.</span><a href="/licenses.txt">Licenses</a></footer>
+</main>
+</div>
+</body>
+</html>
