@@ -4,17 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0d0d11">
-<meta name="description" content="Spectre Panel is an embeddable renderer that turns streamed OpenUI into native LVGL widgets.">
-<title>Spectre Panel · OpenUI, on native displays</title>
+<meta name="description" content="OpenUI Device Kit is an embeddable renderer that turns streamed OpenUI into native LVGL widgets.">
+<title>OpenUI Device Kit · OpenUI, on native displays</title>
 <link rel="stylesheet" href="style.css"><link rel="stylesheet" href="home.css">
 <link rel="icon" href="mark.svg">
+<link rel="stylesheet" href="/docs/nav.css">
 </head>
 <body class="spectre-home">
 <div class="shell">
-<header class="home-header">
-  <a class="brand" href="./" aria-label="Spectre Panel home"><img width="22" height="22" alt="" src="mark.svg">Spectre<span>Panel</span></a>
+<header class="home-header with-docs-nav">
+  <a class="brand" href="./" aria-label="OpenUI Device Kit home"><img width="22" height="22" alt="" src="mark.svg">OpenUI <span>Device Kit</span></a>
   <nav aria-label="Site navigation">
-    <a href="./examples/">Examples</a><a href="#quickstart">SDK</a><a href="./examples/recovery/#playground">OpenUI Lab</a>
+    <a href="./examples/">Examples</a><a href="./examples/recovery/#playground">OpenUI Lab</a>
+<a href="./docs/">Docs</a>
   </nav>
 </header>
 </div>
@@ -92,13 +94,13 @@
 <div class="shell home-content">
   <section class="editorial-section" id="introduction" aria-labelledby="intro-title">
     <div><p class="eyebrow">01 / INTRODUCTION</p><h2 id="intro-title">A screen for the job.</h2></div>
-    <p class="section-lede">Some interfaces belong beside the thing they describe: on a test bench, across a room, or at the edge of a workflow. Spectre lets their layout change with the data while the host retains control of the display and the inputs.</p>
+    <p class="section-lede">Some interfaces belong beside the thing they describe: on a test bench, across a room, or at the edge of a workflow. The kit lets their layout change with the data while the host retains control of the display and the inputs.</p>
   </section>
   <section class="editorial-section rendering-section" id="rendering" aria-labelledby="rendering-title">
     <div><p class="eyebrow">02 / RENDERING</p><h2 id="rendering-title">From stream to pixels.</h2></div>
     <ol class="rendering-pipeline">
       <li><span>01</span><div><b>OpenUI document</b><small>Layout and widgets arrive as streamed text.</small></div></li>
-      <li><span>02</span><div><b>Validated frames</b><small>Spectre checks supported widgets and action boundaries.</small></div></li>
+      <li><span>02</span><div><b>Validated frames</b><small>The renderer checks supported widgets and action boundaries.</small></div></li>
       <li><span>03</span><div><b>Native LVGL output</b><small>LVGL mounts widgets and draws the framebuffer. No DOM needed on the device.</small></div></li>
     </ol>
   </section>
@@ -132,11 +134,11 @@
     <div><p class="section-lede">Change a slider, cut the stream, and retry with a new default. Or edit an OpenUI document and render it locally. Neither path needs an account or an API key.</p><div class="editorial-links"><a class="editorial-link" href="./examples/recovery/">Run the recovery test <span class="arrow" aria-hidden="true"></span></a><a class="editorial-link" href="./examples/recovery/#playground">Open the OpenUI Lab <span class="arrow" aria-hidden="true"></span></a></div></div>
   </section>
   <section class="home-quickstart" id="quickstart" aria-labelledby="sdk-title">
-    <div><p class="eyebrow">08 / SDK</p><h2 id="sdk-title">Embed Spectre Panel.</h2><p>Your C++ host supplies the display, input, and clock. Spectre renders the widgets.</p><a href="https://github.com/atharva00721/spectre-panel/tree/main/sdk#install-and-link">Read the SDK install guide <span class="arrow" aria-hidden="true"></span></a></div>
+    <div><p class="eyebrow">08 / SDK</p><h2 id="sdk-title">Embed OpenUI Device Kit.</h2><p>Your C++ host supplies the display, input, and clock. The renderer draws the widgets.</p><a href="./docs/">Device setup docs <span class="arrow" aria-hidden="true"></span></a> <a href="https://github.com/atharva00721/spectre-panel/tree/main/sdk#install-and-link">Read the SDK install guide <span class="arrow" aria-hidden="true"></span></a></div>
     <div class="home-code"><span>CMakeLists.txt</span><pre tabindex="0"><code>find_package(Spectre 0.1.0 EXACT CONFIG REQUIRED)
 target_link_libraries(your_display PRIVATE Spectre::Panel lvgl::lvgl)</code></pre></div>
   </section>
-  <footer><span>Native LVGL renderer · Spectre Panel</span><a href="licenses.txt">Licenses</a></footer>
+  <footer><span>Native LVGL renderer · OpenUI Device Kit</span><a href="licenses.txt">Licenses</a></footer>
 </div>
 </main>
 </body>
