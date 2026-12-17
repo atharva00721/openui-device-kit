@@ -1,4 +1,5 @@
 import {test} from 'node:test';
+import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {decoder,demoProgram,layoutPrograms} from './renderer.mjs';
 test('OpenUI root resolves named widgets and emits a native frame',()=>{
@@ -14,7 +15,7 @@ test('incremental parse keeps stable component identity and blocks Apply before 
   assert.match(parse(src),/END\|0\n$/);
   assert.match(parse(demoProgram.replace('airflow", 42','airflow", 15'),true),/LEVEL\|control\|Target airflow\|15/);
 });
-test('invalid root is rejected on completion',()=>assert.throws(()=>decoder()('root = Missing()',true),/Missing Panel or Stack root/));
+test('invalid root is rejected on completion',()=>assert.throws(()=>decoder()('root = Missing()',true),/Missing Panel, Stack, or Card root/));
 test('rejects panels the native display would silently drop or misrepresent',()=>{
   for(const widgets of [
     'Level("A",1), Level("B",2)', 'Apply("Now")',
@@ -46,4 +47,40 @@ test('arbitrary, malformed, or unresolved actions never arm a finished panel',()
     'Stack([4])',
     'TextContent("broken'
   ]) assert.throws(()=>decoder()('root = Stack(['+body+'])',true));
+});
+
+const shipIt=readFileSync(new URL('./examples/ship-it.oui',import.meta.url),'utf8');
+test('the exact posted Renderer sample paints partial Card content before the disabled Button',()=>{
+  const parse=decoder(), lines=shipIt.trimEnd().split('\n');
+  assert.deepEqual(lines,['root = Card([h, s, b])','h = CardHeader("All green")',
+    's = Stat("Tests", "188")','b = Button("Ship it")']);
+  const early=parse(lines.slice(0,2).join('\n')+'\n');
+  assert.match(early,/GROUP\|Stack\|column\|0\|\nGROUP\|Card\|column\|8\|\nTEXT\|All green\|1/);
+  assert.doesNotMatch(early,/READOUT\||INERT\||APPLY\|/);
+  const metric=parse(lines.slice(0,3).join('\n')+'\n');
+  assert.match(metric,/READOUT\|Tests\|188\|\n/);
+  assert.match(metric,/END\|0\n$/);
+  assert.doesNotMatch(metric,/INERT\||APPLY\|/);
+  const final=parse(shipIt,true);
+  assert.match(final,/TEXT\|All green\|1\nREADOUT\|Tests\|188\|\nINERT\|Ship it\nCLOSE\nCLOSE\nEND\|1\n$/);
+  assert.doesNotMatch(final,/LEVEL\||APPLY\|/);
+});
+test('a Card root accepts the same local Button action, not arbitrary action or readout text',()=>{
+  assert.match(decoder()('root = Card([Level("Floor", 42), Button("Apply", @ApplyLevel())])',true),/APPLY\|Apply\n/);
+  for(const source of [
+    'root = Card([Level("Floor", 42), Button("Send", @OpenUrl("https://example.com"))])',
+    'root = Card([Button("Apply", @ApplyLevel())])',
+    'root = Card([Stat("Tests", "not a number")])',
+    'root = Card([Stat("Tests", " 188 ")])',
+    'root = Card([Stat("Tests", "1e-999")])',
+    'root = Card([Stat("Tests", "1e1000")])'
+  ])assert.throws(()=>decoder()(source,true));
+  assert.match(decoder()('root = Card([Stat("Signed", "-0"), Stat("Number", 5.25)])',true),
+    /READOUT\|Signed\|-0\|\nREADOUT\|Number\|5\.25\|/);
+});
+test('Form and Image remain unsupported in the published Card shape and as roots',()=>{
+  for(const widget of ['Form([Text("No")])','Image("https://example.com/a.png", "No")']){
+    assert.throws(()=>decoder()('root = Card([w])\nw = '+widget+'\n',true));
+    assert.throws(()=>decoder()('root = '+widget+'\n',true));
+  }
 });

@@ -49,6 +49,10 @@ const listItem=widget('ListItem','Read-only numbered item; images and actions ar
 const table=widget('Table','A bounded, static table of labeled scalar cells',{columns:children});
 const column=widget('Col','A column of read-only cell data',{label:z.string(),data:children.optional()});
 const metric=widget('Metric','A read-only labeled number',{label:z.string(),value:z.number()});
+const stat=widget('Stat','A read-only labeled number; also accepts decimal text',{
+  label:z.string(),value:z.union([z.number(),z.string()])
+});
+const cardHeader=widget('CardHeader','A native heading in a card',{title:z.string()});
 const text=widget('TextContent','A text label or heading',{text:z.string(),size:z.string().nullish()});
 const buttons=widget('Buttons','A group of buttons',{buttons:children,direction});
 const compatButton=widget('Button','Button with an optional local simulator action',{
@@ -56,7 +60,7 @@ const compatButton=widget('Button','Button with an optional local simulator acti
 });
 const applyLevel=defineAction({name:'ApplyLevel',description:'Commit the current simulator level only',params:z.object({})});
 export const stackLibrary=createLibrary({
-  id:'spectre-lvgl-stack',root:'Stack',components:[stack,card,text,fixtureText,listBlock,listItem,table,column,metric,buttons,compatButton,readout,spark,slider,button],
+  id:'spectre-lvgl-stack',root:'Stack',components:[stack,card,cardHeader,text,fixtureText,listBlock,listItem,table,column,metric,stat,buttons,compatButton,readout,spark,slider,button],
   actions:[applyLevel]
 });
 
@@ -250,14 +254,21 @@ function compose(root,done,readSources){
         return;
       }
       case 'Col': throw Error('A Col must be inside Table');
-      case 'Metric': {
+      case 'Metric': case 'Stat': {
         require(!n.hasDynamicProps,'Reactive metrics are not supported');
+        let value=v.value;
+        if(typeof value==='string'){
+          require(value.length<=32&&/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(value),
+            'Stat needs a finite number or decimal text');
+          const nonzero=/[1-9]/.test(value.split(/[eE]/,1)[0]);
+          value=Number(value);
+          require(value!==0||!nonzero,'Stat value underflows the native readout');
+        }
         // The host's decimal parser rejects subnormal numbers. Reject here
         // rather than producing wire that the embedded renderer can't load.
-        require(Number.isFinite(v.value)&&(v.value===0||Math.abs(v.value)>=2.2250738585072014e-308),
-          'Metric needs a finite number supported by the native readout');
-        const value=Object.is(v.value,-0)?'-0':String(v.value);
-        records.push('READOUT|'+staticText(v.label)+'|'+value+'|');
+        require(Number.isFinite(value)&&(value===0||Math.abs(value)>=2.2250738585072014e-308),
+          'Metric or Stat needs a finite number supported by the native readout');
+        records.push('READOUT|'+staticText(v.label)+'|'+(Object.is(value,-0)?'-0':String(value))+'|');
         break;
       }
       case 'ListBlock': {
@@ -330,6 +341,9 @@ function compose(root,done,readSources){
       default: {
         require(!n.hasDynamicProps,'Reactive bindings are not supported');
         switch(n.typeName){
+          case 'CardHeader':
+            records.push('TEXT|'+staticText(v.title)+'|1');
+            break;
           case 'Text':
             records.push('TEXT|'+staticText(v.text)+'|'+(v.variant==='heading'?1:0));
             break;
@@ -352,12 +366,20 @@ function compose(root,done,readSources){
     }
     leaves++;
   }
-  walk(root,0);
+  const cardRoot=root.typeName==='Card';
+  if(cardRoot){
+    // Frame V1 keeps its single root Stack. Card is native; this only adds
+    // its column parent without changing the uploaded OpenUI document.
+    countNode(0);
+    records.push('GROUP|Stack|column|0|');
+    walk(root,1);
+    records.push('CLOSE');
+  }else walk(root,0);
   if(done){
     require(leaves>0,'Expected a visible widget');
     require(levels<=1&&applies<=levels,'At most one Level and one Apply; Apply requires Level');
   }
-  const title=root.props.title==null?'SPECTRE DESK':staticText(root.props.title);
+  const title=cardRoot?'OPENUI CARD':root.props.title==null?'SPECTRE DESK':staticText(root.props.title);
   require(title.trim(),'Empty Stack display title');
   return ['BEGIN|'+title,'COMPOSE',...records,'END|'+Number(done)].join('\n')+'\n';
 }
@@ -376,12 +398,12 @@ export function decoder(){
   const p=createStreamingParser(library.toJSONSchema(),'Panel');
   const q=createStreamingParser(stackLibrary.toJSONSchema(),'Stack');
   return (source,done=false)=>{
-    const stackMode=/(?:^|\r?\n)\s*root\s*=\s*Stack\s*\(/.test(source);
-    const parsed=(stackMode?q:p).set(source,done);
+    const composedRoot=/(?:^|\r?\n)\s*root\s*=\s*(Stack|Card)\s*\(/.exec(source)?.[1];
+    const parsed=(composedRoot?q:p).set(source,done);
     const {root,meta,stateDeclarations,queryStatements,mutationStatements}=parsed;
-    if(!root || root.typeName!==(stackMode?'Stack':'Panel')) {if(done)throw Error('Missing Panel or Stack root');return null;}
+    if(!root || root.typeName!==(composedRoot??'Panel')) {if(done)throw Error('Missing Panel, Stack, or Card root');return null;}
     if(done&&(meta.unresolved?.length||meta.errors?.length||meta.incomplete)) throw Error('Incomplete or invalid OpenUI program');
-    if(stackMode){
+    if(composedRoot){
       if(done&&(Object.keys(stateDeclarations??{}).length||queryStatements?.length||mutationStatements?.length))
         throw Error('State, queries and mutations are not supported');
       try{return compose(root,done,()=>dataSources(parsed));}catch(error){if(done)throw error;return null;}
