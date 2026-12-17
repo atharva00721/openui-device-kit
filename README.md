@@ -20,7 +20,7 @@ Stop the first server with Ctrl+C, then run the interruptible control example on
 npm start -- --fault-demo
 ```
 
-1. Move the native slider from **42%** to **70%** while the UI is arriving.
+1. Click **Start stream**. Move the native slider from **42%** to **70%** while the UI is arriving.
 2. Click **Cut stream** before the chart appears. The response closes before its final marker; **Apply** stays locked and nothing is committed.
 3. Click **Retry stream**. The same control arrives with a new **15%** default, but your **70%** edit survives.
 4. Click **Apply** once after completion. The process prints `APPLIED 70` for that local event. No API or hardware command is sent.
@@ -40,7 +40,7 @@ This is a **bounded OpenUI subset**, not a general renderer for all stock compon
 
 ## Reproduce the evidence
 
-The [native subset audit](tools/judge-proof/) is pinned to an upstream OpenUI fixture revision. It matches **6 unchanged upstream programs** and explicitly excludes **53 of the 59** inventory cases; it does **not** claim the 12 Level 2 interaction fixtures or full conformance. The contest’s starter document is a separate example, not an extra upstream pass. The audit compares the actual native widget tree, state, and framebuffer across whole, irregular, and one-character input for the covered examples.
+The [native subset audit](tools/judge-proof/) is pinned to an upstream OpenUI fixture revision. It matches **6 unchanged upstream programs** and explicitly excludes **53 of the 59** inventory cases; it does **not** claim the 12 Level 2 interaction fixtures or full conformance. The contest’s starter document is separate: it produced **5 native snapshots** in each of the three chunking modes, with **0 callbacks** on the disabled button. It is not an extra upstream pass. The audit compares the actual native widget tree, state, and framebuffer across whole, irregular, and one-character input for the covered examples.
 
 ```sh
 npm test
