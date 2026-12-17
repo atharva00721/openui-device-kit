@@ -557,8 +557,12 @@ lv_obj_t* build_tag(lv_obj_t* parent,const std::string& text,const std::string& 
   unsigned bg=0,fg=0;badge_colors(theme,tone,bg,fg);
   auto* o=label(parent,text,0,0,fg);
   style_badge(o,bg,max_w);
+  const int vertical=size=="sm"?2:size=="lg"?5:3;
   lv_obj_set_style_pad_hor(o,size=="sm"?6:size=="lg"?14:10,0);
-  lv_obj_set_style_pad_ver(o,size=="sm"?2:size=="lg"?5:3,0);
+  lv_obj_set_style_pad_ver(o,vertical,0);
+  // Flex-grow can narrow pills in a TagBlock. Keep one line so a long
+  // label ellipsizes instead of changing the row height.
+  lv_obj_set_height(o,lv_font_get_line_height(LV_FONT_DEFAULT)+2*vertical);
   return o;
 }
 void build_tag_block(lv_obj_t* o,const Row& f) const{
@@ -568,7 +572,7 @@ void build_tag_block(lv_obj_t* o,const Row& f) const{
     child_width(tag,true);
   }
 }
-void build_callout(lv_obj_t* o,const Row& f) const{
+void build_callout(lv_obj_t* o,const Row& f,bool fixed_row=false) const{
   unsigned bg=0,fg=0;badge_colors(theme,f[2]=="error"?"danger":f[2],bg,fg);
   lv_obj_set_style_bg_color(o,color(bg),0);
   lv_obj_set_style_bg_opa(o,LV_OPA_COVER,0);
@@ -579,6 +583,14 @@ void build_callout(lv_obj_t* o,const Row& f) const{
   child_width(title,false);lv_label_set_long_mode(title,LV_LABEL_LONG_WRAP);
   auto* body=label(o,f[3],0,0,fg);
   child_width(body,false);lv_label_set_long_mode(body,LV_LABEL_LONG_WRAP);
+  if(fixed_row){
+    // Reserve one title line and two body lines in the fixed flat row.
+    // Composed layouts still wrap freely and scroll.
+    lv_obj_set_height(title,lv_font_get_line_height(medium_font()));
+    lv_obj_set_height(body,2*lv_font_get_line_height(LV_FONT_DEFAULT));
+    lv_label_set_long_mode(title,LV_LABEL_LONG_DOT);
+    lv_label_set_long_mode(body,LV_LABEL_LONG_DOT);
+  }
 }
 void build_code(lv_obj_t* o,const Row& f) const{
   lv_obj_set_style_bg_color(o,color(theme.card),0);
@@ -809,7 +821,7 @@ void render(bool theme_only=false){
       y+=34;
     }else if(f[0]=="CALLOUT"&&y+76<=H){
       auto* o=plain(screen);lv_obj_set_pos(o,22,y);lv_obj_set_size(o,436,LV_SIZE_CONTENT);
-      build_callout(o,f);y+=76;
+      build_callout(o,f,true);y+=76;
     }else if(f[0]=="CODE"&&y+42+18*static_cast<int>(f.size()-2)<=H){
       auto* o=plain(screen);lv_obj_set_pos(o,22,y);lv_obj_set_size(o,436,LV_SIZE_CONTENT);
       build_code(o,f);y+=42+18*static_cast<int>(f.size()-2);
