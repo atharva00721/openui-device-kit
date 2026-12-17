@@ -1,4 +1,4 @@
-# Spectre reference kit
+# Reference hardware · OpenUI Device Kit
 
 Start with the pinless `esp32s3-headless` build on an already configured ESP32-S3
 native USB-Serial/JTAG port. The 480×360 LVGL canvas is rendered into a memory
@@ -30,7 +30,7 @@ These apply only to that integrated assembly.
 | Path | Current evidence | Don't infer |
 |---|---|---|
 | Pinless ESP32-S3 | Supported build target, offscreen LVGL and native USB protocol tests | A particular connected board or on-glass pixels |
-| ESP32-S3-EYE v2.2 | Manufacturer-documented candidate; factory LCD and USB path identified | A working Spectre TFT driver, touch, tested boot or physical pixels |
+| ESP32-S3-EYE v2.2 | Manufacturer-documented candidate; factory LCD and USB path identified | A working toolkit TFT driver, touch, tested boot or physical pixels |
 | Separate ESP32-S3 DevKit N16R8 | Native USB preflight path; exact physical module/display pending | EYE pinout, USB bridge compatibility or a screen profile |
 
 [Profile V1 data](../firmware/esp32s3/profiles/esp32-s3-eye-v2.2.json)
@@ -50,7 +50,7 @@ buttons, SD, battery or Wi-Fi needed for this reference.
 
 ## No-reflash layouts on a running compatible build
 
-Probe `HELLO`, `CAPS` and `STATE` on an explicitly chosen Spectre port. The
+Probe `HELLO`, `CAPS` and `STATE` on the explicitly chosen USB serial port. The
 optional reply `CAPS|atomic-readonly-v1` permits safe layout replacement.
 If it is missing, do not fall back to legacy `START|...|fresh`: that path is
 for a progressively rendered bench demo and clears the old tree.
