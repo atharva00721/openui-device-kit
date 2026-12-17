@@ -72,3 +72,15 @@ generation, or action state. If a gesture is in progress, visual changes
 are deferred until the host dispatches release. Invalid values leave the
 previous theme intact. Supply text/background contrast and a visible
 control focus accent suited to the target display.
+
+## Validated layout replacement
+
+Hosts that install an already complete read-only layout can use
+`replace_read_only(document_id, frame, token)`. This accepts only a valid
+V1 snapshot ending `END|1` without `LEVEL` or `APPLY`. The SDK validates
+before changing the live tree, local edits, token, or phase. A failed
+validation leaves them as they were. An active pointer gesture or
+receiving stream returns `Busy` without replacing it. The host still owns
+transport integrity and authorization. This is an in-memory replacement,
+not persistent storage, a firmware flash, or a guarantee about delivery of
+an acknowledgment after the new layout is accepted.

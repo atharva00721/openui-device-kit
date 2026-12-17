@@ -1,0 +1,5 @@
+root = Stack([notice, temp, humidity, pressure], "column", "xs", "BME280 MONITOR")
+notice = TextContent("SAMPLE REPLAY / NO SENSOR", "small-heavy")
+temp = Readout("TEMPERATURE", 22.4, " C")
+humidity = Readout("HUMIDITY (RH)", 46, "%")
+pressure = Readout("PRESSURE", 1013.2, " hPa")

@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "id": "esp32-s3-eye-v2.2",
+  "board": {
+    "manufacturer": "Espressif",
+    "main_board_marking": "ESP32-S3-EYE-MB_V2.2",
+    "display_board_marking": "ESP32-S3-EYE-SUB",
+    "soc": "esp32s3",
+    "factory_flash_mib": 8,
+    "factory_psram_mib": 8
+  },
+  "transport": {
+    "kind": "usb-serial-jtag-cdc",
+    "board_connector": "USB Micro-B",
+    "protocol": 1,
+    "auto_detected": false
+  },
+  "viewport": {
+    "width": 240,
+    "height": 240
+  },
+  "display": {
+    "controller": "ST7789",
+    "bus": "SPI",
+    "touch": false,
+    "wiring": "factory daughterboard only"
+  },
+  "readiness": {
+    "hardware_reference": "manufacturer-documented",
+    "driver": "not-enabled",
+    "physical_validation": "not-performed"
+  },
+  "sources": {
+    "hardware": "https://docs.espressif.com/projects/esp-board-manager/en/latest/references/boards/esp32_s3_eye.html",
+    "bsp": "https://github.com/espressif/esp-bsp/tree/850ee485e9b03c32bc2a2bbc433dbfe98c132a6d/bsp/esp32_s3_eye"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "schema": "spectre.bme280.replay.v1",
+  "source": "sample-replay",
+  "samples": [
+    { "elapsedMs": 0, "temperatureC": 22.1, "humidityRhPct": 43, "pressureHpa": 1013.0 },
+    { "elapsedMs": 1000, "temperatureC": 22.2, "humidityRhPct": 44, "pressureHpa": 1013.1 },
+    { "elapsedMs": 2000, "temperatureC": 22.2, "humidityRhPct": 45, "pressureHpa": 1013.2 },
+    { "elapsedMs": 3000, "temperatureC": 22.3, "humidityRhPct": 47, "pressureHpa": 1013.5 },
+    { "elapsedMs": 4000, "temperatureC": 22.5, "humidityRhPct": 48, "pressureHpa": 1013.4 },
+    { "elapsedMs": 5000, "temperatureC": 22.4, "humidityRhPct": 46, "pressureHpa": 1013.2 }
+  ]
+}

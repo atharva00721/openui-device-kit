@@ -1,4 +1,5 @@
 #include "serial_v1.hpp"
+#include <algorithm>
 #include <array>
 #include <cstdio>
 #include <limits>
@@ -42,6 +43,12 @@ std::uint32_t crc(std::uint32_t c,unsigned byte){
   for(int i=0;i<8;i++)c=(c>>1)^(0xedb88320u&(0u-(c&1u)));
   return c;
 }
+bool layout_id(View id){
+  if(id.empty()||id.size()>max_identity_bytes)return false;
+  for(char c:id)if(!((c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')||
+    c=='.'||c=='_'||c=='-'||c==':'))return false;
+  return true;
+}
 const char* phase_name(Phase phase){
   switch(phase){
     case Phase::Idle:return "idle";
@@ -60,6 +67,9 @@ const char* error_name(Error e){
     case Error::Limit:return "limit";
     case Error::UnsupportedVersion:return "unsupported-version";
     case Error::InvalidFrame:return "invalid-snapshot";
+    case Error::Busy:return "busy";
+    case Error::NotFinal:return "not-final";
+    case Error::NotReadOnly:return "not-readonly";
     default:return "core";
   }
 }
@@ -70,13 +80,14 @@ void SerialV1::release_touch(){
 }
 void SerialV1::cancel(){
   receiving_=false;want_=have_=0;
-  if(generation_)panel_.interrupt(core_token_);
+  if(!hold_id_size_&&core_token_)panel_.interrupt(core_token_);
+  hold_id_size_=0;
   release_touch();
 }
 void SerialV1::disconnected(){ cancel(); }
-void SerialV1::overflow(){ if(panel_.state().phase==Phase::Receiving)cancel(); }
+void SerialV1::overflow(){ if(hold_id_size_||panel_.state().phase==Phase::Receiving)cancel(); }
 void SerialV1::tick(std::uint64_t now){
-  if(panel_.state().phase==Phase::Receiving && now>=progress_ && now-progress_>=timeout_ms)cancel();
+  if((hold_id_size_||panel_.state().phase==Phase::Receiving) && now>=progress_ && now-progress_>=timeout_ms)cancel();
 }
 
 Reply SerialV1::line(View text,std::uint64_t now){
@@ -94,6 +105,7 @@ Reply SerialV1::line(View text,std::uint64_t now){
   }
   const auto cmd=args[0];
   if(cmd=="HELLO"&&size==1)return reply("HELLO|SPECTRE|1|480|360|esp32s3-headless\n");
+  if(cmd=="CAPS"&&size==1)return reply("CAPS|atomic-readonly-v1\n");
   if(cmd=="STATE"&&size==1){
     const auto s=panel_.state();const auto c=host_.counters?host_.counters(host_.context):Counters{};
     return reply("STATE|%llu|%s|%d|%d|%lu|%d|%lu|%lu|%lu\n",
@@ -108,13 +120,25 @@ Reply SerialV1::line(View text,std::uint64_t now){
       static_cast<unsigned long>(m.dma_largest),static_cast<unsigned long>(m.main_stack_low));
   }
   if(cmd=="START"){
-    if(size!=3||(args[2]!="fresh"&&args[2]!="retry"))return err(cmd,"arity");
-    Generation token=0;
-    // Do not let a held pointer complete an old gesture on a new frame.
-    release_touch();
-    const auto r=panel_.begin(args[1],args[2]=="fresh"?Start::Fresh:Start::Retry,token);
-    if(!r)return err(cmd,error_name(r.code));
-    core_token_=token;generation_=epoch_+token;receiving_=false;want_=have_=0;progress_=now;
+    if(size!=3||(args[2]!="fresh"&&args[2]!="retry"&&args[2]!="hold"))return err(cmd,"arity");
+    if(hold_id_size_)return err(cmd,"busy");
+    if(sequence_==std::numeric_limits<std::uint32_t>::max())return err(cmd,"limit");
+    if(args[2]=="hold"){
+      if(!layout_id(args[1]))return err(cmd,"bad-id");
+      if(panel_.state().phase==Phase::Receiving)return err(cmd,"busy");
+      release_touch(); // cancel any synthetic gesture without clicking
+      std::copy(args[1].begin(),args[1].end(),hold_id_.begin());
+      hold_id_size_=args[1].size();
+    }else{
+      Generation core_token=0;
+      // Do not let a held pointer complete an old gesture on a new frame.
+      release_touch();
+      const auto r=panel_.begin(args[1],args[2]=="fresh"?Start::Fresh:Start::Retry,core_token);
+      if(!r)return err(cmd,error_name(r.code));
+      core_token_=core_token;
+    }
+    // A wire token also covers a staged update which might never touch Panel.
+    generation_=epoch_+ ++sequence_;receiving_=false;want_=have_=0;progress_=now;
     return reply("OK|START|%llu\n",static_cast<unsigned long long>(generation_));
   }
   const bool known=cmd=="FRAME"||cmd=="DATA"||cmd=="END"||cmd=="FAIL"||cmd=="TOUCH"||cmd=="PING";
@@ -123,11 +147,14 @@ Reply SerialV1::line(View text,std::uint64_t now){
   if(!dec(args[1],token,false)||token!=generation_)return err(cmd,"stale");
   if(cmd=="FAIL"){
     if(size!=2)return err(cmd,"arity");
-    auto r=panel_.interrupt(core_token_);
-    if(!r)return err(cmd,error_name(r.code));
+    if(!hold_id_size_){
+      const auto r=panel_.interrupt(core_token_);
+      if(!r)return err(cmd,error_name(r.code));
+    }
     cancel();return reply("OK|FAIL|%llu\n",static_cast<unsigned long long>(generation_));
   }
   if(cmd=="TOUCH"){
+    if(hold_id_size_)return err(cmd,"busy");
     if(!host_.touch||!host_.cancel_touch)return err(cmd,"disabled");
     std::uint64_t x=0,y=0;
     if(size!=5||!dec(args[2],x)||!dec(args[3],y)||x>=width||y>=height||
@@ -135,7 +162,7 @@ Reply SerialV1::line(View text,std::uint64_t now){
     touch_down_=args[4]=="1";host_.touch(host_.context,static_cast<int>(x),static_cast<int>(y),touch_down_);
     return reply("OK|TOUCH|%llu\n",static_cast<unsigned long long>(generation_));
   }
-  if(panel_.state().phase!=Phase::Receiving)return err(cmd,"closed");
+  if(!hold_id_size_&&panel_.state().phase!=Phase::Receiving)return err(cmd,"closed");
   auto abort=[&](const char* reason){cancel();return err(cmd,reason);};
   if(cmd=="PING"){
     if(size!=2)return abort("arity");
@@ -165,9 +192,11 @@ Reply SerialV1::line(View text,std::uint64_t now){
     return reply("OK|DATA|%u\n",static_cast<unsigned>(have_));
   }
   if(size!=2||have_!=want_||(crc_acc_^0xffffffffu)!=crc_want_)return abort("checksum-or-size");
-  const auto r=panel_.submit(core_token_,{View{frame_.data(),have_}});
+  const FrameV1 snapshot{View{frame_.data(),have_}};
+  const auto r=hold_id_size_?panel_.replace_read_only({hold_id_.data(),hold_id_size_},snapshot,core_token_):
+    panel_.submit(core_token_,snapshot);
   if(!r)return abort(error_name(r.code));
-  receiving_=false;want_=have_=0;progress_=now;
+  hold_id_size_=0;receiving_=false;want_=have_=0;progress_=now;
   return reply("OK|END|%llu\n",static_cast<unsigned long long>(generation_));
 }
 } // namespace spectre::bench

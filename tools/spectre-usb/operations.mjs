@@ -102,7 +102,8 @@ function closePort(port) {
   });
 }
 
-export async function perform(serial,{path,platform=process.platform,signal,timeoutMs,openTimeoutMs=2300}={}, body) {
+export async function perform(serial,{path,platform=process.platform,signal,timeoutMs,openTimeoutMs=2300,
+  target={build:'esp32s3-headless',width:480,height:360}}={}, body) {
   selectedPath(path,platform);
   stop(signal);
   if(!(await discover(serial,platform,{signal})).includes(path))throw new HostError('PORT_ABSENT',
@@ -118,8 +119,8 @@ export async function perform(serial,{path,platform=process.platform,signal,time
     stop(signal);
     client=new UsbPanel(port,{timeoutMs,signal});
     const device=await client.hello();
-    if(device.build!=='esp32s3-headless'||device.width!==480||device.height!==360)
-      throw new HostError('WRONG_TARGET','USB replied, but it is not the 480×360 esp32s3-headless reference target.');
+    if(device.build!==target.build||device.width!==target.width||device.height!==target.height)
+      throw new HostError('WRONG_TARGET',`USB replied, but it is not the selected ${target.width}×${target.height} ${target.build} firmware. No frame was sent.`);
     const result=await body(client,device);
     return {device,...result,transport:client.stats()};
   }finally{
@@ -172,7 +173,7 @@ export function operatorHint(error) {
       return 'Close other serial monitors, reconnect the selected cable, then probe again manually.';
     case 'USB_VERSION':
     case 'WRONG_TARGET':
-      return 'Choose the expected board running the matching headless firmware. The host does not flash or retarget it.';
+      return 'Choose the exact intended board running the matching reference firmware. The host does not flash or retarget it.';
     default:
       // SerialPort may report lock conflicts without a code.
       return /lock|resource busy/i.test(error?.message??'')?

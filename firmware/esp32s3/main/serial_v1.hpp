@@ -38,6 +38,9 @@ private:
   std::array<char,max_frame_bytes> frame_{};
   std::uint64_t generation_=0, core_token_=0, progress_=0;
   const std::uint64_t epoch_;
+  std::uint32_t sequence_=0;
+  std::array<char,max_identity_bytes> hold_id_{};
+  std::size_t hold_id_size_=0;
   std::size_t want_=0, have_=0;
   std::uint32_t crc_want_=0,crc_acc_=0xffffffff;
   bool receiving_=false,touch_down_=false;

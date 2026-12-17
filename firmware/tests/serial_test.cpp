@@ -13,6 +13,7 @@ using namespace spectre::bench;
 #define CHECK(...) do { if(!(__VA_ARGS__)){std::fprintf(stderr,"At %d: %s\n",__LINE__,#__VA_ARGS__);std::abort();} }while(0)
 constexpr auto w=width,h=height;
 static std::array<std::uint16_t,w*10> slab{};
+static std::array<std::uint16_t,w*h> pixels{};
 static Panel panel;
 static lv_indev_t* pointer=nullptr;
 static std::uint32_t paints=0, actions=0;
@@ -64,7 +65,12 @@ int main(){
   auto* display=lv_display_create(w,h);
   lv_display_set_color_format(display,LV_COLOR_FORMAT_RGB565);
   lv_display_set_buffers(display,slab.data(),nullptr,slab.size()*2,LV_DISPLAY_RENDER_MODE_PARTIAL);
-  lv_display_set_flush_cb(display,[](lv_display_t* d,const lv_area_t*,std::uint8_t*){++paints;lv_display_flush_ready(d);});
+  lv_display_set_flush_cb(display,[](lv_display_t* d,const lv_area_t* a,std::uint8_t* data){
+    auto* rgb=reinterpret_cast<const std::uint16_t*>(data);
+    CHECK(a->x1>=0&&a->y1>=0&&a->x2<w&&a->y2<h);
+    for(int y0=a->y1;y0<=a->y2;y0++)for(int x0=a->x1;x0<=a->x2;x0++)pixels[y0*w+x0]=*rgb++;
+    ++paints;lv_display_flush_ready(d);
+  });
   pointer=lv_indev_create();lv_indev_set_display(pointer,display);lv_indev_set_type(pointer,LV_INDEV_TYPE_POINTER);
   lv_indev_set_read_cb(pointer,[](lv_indev_t*,lv_indev_data_t* d){
     d->point.x=x;d->point.y=y;d->state=pressed?LV_INDEV_STATE_PRESSED:LV_INDEV_STATE_RELEASED;
@@ -82,6 +88,7 @@ int main(){
     [](void*){return Metrics{123456,92345,3456};}
   };
   SerialV1 device(panel,hst,0x42);
+  CHECK(ack(device,"CAPS","CAPS|atomic-readonly-v1\n"));
   CHECK(ack(device,"METRICS","METRICS|123456|92345|3456\n"));
   CHECK(ack(device,"HELLO\r","HELLO|SPECTRE|1|480|360|esp32s3-headless\n"));
   const auto a=start(device,"START|bench|fresh");
@@ -184,6 +191,56 @@ int main(){
   feed(link_click+"|1\n"+link_click+"|0\n");
   CHECK(actions==2);
   std::puts("PASS production USB ingress: split commands, idle quarantine, oversized line, short TX and canceled pointer on disconnect.");
+  auto repaint=[&](){lv_tick_inc(50);lv_timer_handler();lv_refr_now(display);};
+  const std::string known="BEGIN|Desk temperature\nREADOUT|ROOM|21| C\nEND|1\n";
+  const std::string changed="BEGIN|Studio temperature\nREADOUT|ROOM|32| C\nEND|1\n";
+  const auto initial_hold=start(device,"START|layout-a|hold");
+  CHECK(push(device,known,initial_hold)=="OK|END|"+initial_hold+"\n");
+  repaint();const auto last_good=pixels;
+  CHECK(panel.state().phase==Phase::Ready&&actions==2);
+  const auto preserves=[&](){
+    repaint();
+    const auto state=panel.state();
+    CHECK(last_good==pixels&&state.phase==Phase::Ready&&state.level==-1&&state.commits==0&&actions==2);
+  };
+  CHECK(ack(device,"START|bad id|hold","ERR|START|bad-id\n"));
+  const auto checking=start(device,"START|layout-b|hold");
+  CHECK(checking!=initial_hold);
+  CHECK(ack(device,"START|not-now|fresh","ERR|START|busy\n"));
+  CHECK(ack(device,"START|not-now|hold","ERR|START|busy\n"));
+  CHECK(ack(device,"TOUCH|"+checking+"|10|10|1","ERR|TOUCH|busy\n"));
+  CHECK(ack(device,"END|"+initial_hold,"ERR|END|stale\n"));
+  preserves();
+  CHECK(ack(device,"FRAME|"+checking+"|"+std::to_string(changed.size())+"|"+crc32(changed),
+    "OK|FRAME|"+checking+"\n"));
+  CHECK(ack(device,"DATA|"+checking+"|0|"+hex(std::string_view(changed).substr(0,6)),"OK|DATA|6\n"));
+  preserves();
+  ingress.disconnected();
+  CHECK(ack(device,"END|"+checking,"ERR|END|closed\n"));
+  preserves();
+  const auto timed=start(device,"START|layout-b|hold");
+  now+=SerialV1::timeout_ms;device.tick(now);preserves();
+  CHECK(ack(device,"END|"+timed,"ERR|END|closed\n"));
+  const auto failed=start(device,"START|layout-b|hold");
+  CHECK(ack(device,"FAIL|"+failed,"OK|FAIL|"+failed+"\n"));
+  preserves();
+  const auto bad_crc=start(device,"START|layout-b|hold");
+  CHECK(push(device,changed,bad_crc,true)=="ERR|END|checksum-or-size\n");
+  preserves();
+  const auto invalid=start(device,"START|layout-b|hold");
+  CHECK(push(device,"BEGIN|New\nNOPE|broken\nEND|1\n",invalid)=="ERR|END|invalid-snapshot\n");
+  preserves();
+  const auto partial=start(device,"START|layout-b|hold");
+  CHECK(push(device,"BEGIN|New\nREADOUT|TEMP|18| C\nEND|0\n",partial)=="ERR|END|not-final\n");
+  preserves();
+  const auto interactive=start(device,"START|layout-b|hold");
+  CHECK(push(device,frame(23,true),interactive)=="ERR|END|not-readonly\n");
+  preserves();
+  const auto final_hold=start(device,"START|layout-b|hold");
+  CHECK(push(device,changed,final_hold)=="OK|END|"+final_hold+"\n");
+  repaint();
+  CHECK(last_good!=pixels&&panel.state().phase==Phase::Ready&&panel.state().level==-1&&actions==2);
+  std::puts("PASS atomic read-only layout: exact last-good pixels through pending, drop, timeout, explicit failure, bad CRC, invalid, partial and interactive input; valid replacement without reboot.");
   panel.detach();lv_indev_delete(pointer);lv_display_delete(display);
   std::puts("PASS real LVGL USB-protocol host: bounded frames, idle timeout, CRC rejection, stale token, cancel, same-ID retry and gated Apply.");
 }

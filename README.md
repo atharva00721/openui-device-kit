@@ -8,6 +8,10 @@ action events. It does not require Desk, Node.js, the browser, or a model.
 **[Install and embed the SDK](sdk/)** · **[Public API and V1 wire format](sdk/CONTRACT.md)** ·
 **[Independent pump sensor example](sdk/examples/sensor/)**
 
+**[Local device setup](tools/spectre-setup/)** generates a BME280 sample layout,
+validates it, and previews it in native LVGL before any USB connection. Confirmed
+read-only sends require an explicitly selected atomic-capable reference target.
+
 ## Spectre Desk: Needs me
 
 **Needs me** is a downstream example powered by the same SDK in WebAssembly.
