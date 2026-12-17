@@ -1,0 +1,38 @@
+name: WebAssembly and browser bundle
+on:
+  push:
+    branches: [spectre-panel-v0.1]
+    paths:
+      - '.github/workflows/wasm-checks.yml'
+      - '.github/scripts/fetch-lvgl.sh'
+      - '.github/scripts/test-wasm.sh'
+      - 'sdk/include/**'
+      - 'sdk/src/**'
+      - 'lv_conf.h'
+      - 'web/**'
+      - 'sdk/hosts/**'
+      - 'renderer.mjs'
+      - 'live.mjs'
+      - 'LICENSE'
+permissions:
+  contents: read
+concurrency:
+  group: spectre-wasm-checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    name: WASI runtime and standalone browser bundles
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    env:
+      CI_JOBS: 2
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22.22.3'
+          check-latest: false
+      - name: Build and test locally on the runner
+        run: bash .github/scripts/test-wasm.sh
