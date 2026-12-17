@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Static read-only components (`renderer.mjs`, `sdk/src/panel.cpp`)**: Added `Divider()`, `Badge(label, tone?)` (`neutral`, `success`, `warning`, `danger`; max 32-byte label), and `Progress(label, value, max?)` (read-only `lv_bar`, default `max` 100, clamped `0..max`) with V1 frame records `DIVIDER`, `BADGE`, and `PROGRESS`, bounds checks, tests, and `examples/components.oui`.
+
 ## 0.1.0
 
 - **OpenUI Lang -> LVGL V1 decoder (`renderer.mjs`)**: Streaming adapter built on `@openuidev/lang-core` supporting a bounded widget subset (`Panel`, `Stack`, `Card`, `CardHeader`, `Text`, `TextContent`, `Readout`, `Stat`, `Metric`, `ListBlock`, `ListItem`, `Table`, `Col`, `History`, `Level`, `Buttons`, `Button`, `Apply`).

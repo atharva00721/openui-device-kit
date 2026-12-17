@@ -99,6 +99,12 @@ int main(){
     {"unknown",{"BEGIN|a\nWHATEVER|External\nEND|1"},Error::InvalidFrame},
     {"oversized field",{"BEGIN|0123456789012345678901234567890123456789012345678901234567890123456\nREADOUT|X|1|\nEND|1"},Error::Limit},
     {"unknown version",{"BEGIN|Title\nREADOUT|X|1|\nEND|1",2},Error::UnsupportedVersion},
+    {"divider extra field",{"BEGIN|a\nDIVIDER|extra\nEND|1"},Error::InvalidFrame},
+    {"badge invalid tone",{"BEGIN|a\nBADGE|Ready|blue\nEND|1"},Error::InvalidFrame},
+    {"badge label over 32 bytes",{"BEGIN|a\nBADGE|012345678901234567890123456789012|neutral\nEND|1"},Error::InvalidFrame},
+    {"progress negative max",{"BEGIN|a\nPROGRESS|Build|50|-10\nEND|1"},Error::InvalidFrame},
+    {"progress value over max",{"BEGIN|a\nPROGRESS|Build|101|100\nEND|1"},Error::InvalidFrame},
+    {"progress nan value",{"BEGIN|a\nPROGRESS|Build|nan|100\nEND|1"},Error::InvalidFrame},
   };
   for(const auto& case_:bad){
     REQUIRE(panel.begin("invalid",Start::Fresh,c));
@@ -107,6 +113,25 @@ int main(){
     REQUIRE(bad_result.code==case_.code);
     REQUIRE(panel.state().phase==Phase::Interrupted&&w.count==1);
   }
+  // Valid Divider, Badge, and Progress in composed and flat frames, plus malformed preservation check.
+  const std::string components_composed=
+    "BEGIN|Components\nCOMPOSE\nGROUP|Stack|column|8|\nGROUP|Card|column|8|outline\n"
+    "TEXT|Build status|1\nDIVIDER\nBADGE|Neutral|neutral\nBADGE|Ready|success\n"
+    "BADGE|Slow|warning\nBADGE|Error|danger\nPROGRESS|Tests|75|100\nCLOSE\nCLOSE\nEND|1\n";
+  REQUIRE(panel.begin("components-composed",Start::Fresh,c));
+  REQUIRE(panel.submit(c,{"BEGIN|Components\nCOMPOSE\nGROUP|Stack|column|8|\nDIVIDER\nBADGE|Pending|neutral\nPROGRESS|Tests|25|100\nCLOSE\nEND|0\n"}));
+  REQUIRE(panel.state().phase==Phase::Receiving);
+  REQUIRE(panel.submit(c,{components_composed}));
+  REQUIRE(panel.state().phase==Phase::Ready);
+
+  const std::string components_flat=
+    "BEGIN|Flat components\nDIVIDER\nBADGE|Online|success\nPROGRESS|Upload|3|5\nEND|1\n";
+  REQUIRE(panel.replace_read_only("components-flat",{components_flat},c));
+  REQUIRE(panel.state().phase==Phase::Ready);
+  // Malformed replace_read_only leaves previous Ready state untouched.
+  Generation prev_gen=c;
+  REQUIRE(panel.replace_read_only("components-bad",{"BEGIN|Bad\nPROGRESS|X|10|0\nEND|1\n"},c).code==Error::InvalidFrame);
+  REQUIRE(c==prev_gen && panel.state().phase==Phase::Ready);
   REQUIRE(panel.begin("oversized",Start::Fresh,c));
   REQUIRE(panel.submit(c,{std::string(max_frame_bytes+1,'a')}).code==Error::Limit);
   REQUIRE(panel.begin("bounded",Start::Fresh,c));
