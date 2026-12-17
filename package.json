@@ -1,7 +1,7 @@
 {
   "name": "spectre-panel",
   "version": "0.1.0",
-  "private": true,
+  "license": "MIT",
   "type": "module",
   "bin": {
     "openui-lvgl": "bin/openui-lvgl.mjs"
@@ -21,6 +21,8 @@
     "CMakeLists.txt",
     "cmake/",
     "sdk/",
+    "!sdk/tests/",
+    "!sdk/tools/",
     "docs/embed.md",
     "CHANGELOG.md",
     "README.md",
@@ -36,4 +38,3 @@
     "zod": "^4.1.0"
   }
 }
-
