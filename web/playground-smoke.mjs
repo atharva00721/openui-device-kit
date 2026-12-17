@@ -81,17 +81,58 @@ for(const [input,error] of rejected){
 }
 let cutNow;
 const cutPromise = new Promise(r => { cutNow = r; });
-let chunks = 0;
+const controls = [];
+const progress = [];
+let edited = false;
 const cutOutcome = await streamDocument(device, judgeStream, {
   cut: cutPromise,
-  pause: () => Promise.resolve(),
-  onChunk: () => { if (++chunks === 6) cutNow(); },
-  onSource: () => device.tick(40, rgba),
+  pause: () => new Promise(resolve => setImmediate(resolve)),
+  onControl: command => controls.push(command),
+  onChunk: (sent, total, lines) => progress.push([sent, total, lines]),
+  onSource(prefix) {
+    device.tick(40, rgba);
+    if (edited || !prefix.includes('action =')) return;
+    assert.doesNotMatch(prefix, /chart =/);
+    assert.equal(device.state().ready, 0);
+    const slider = device.slider();
+    assert.ok(slider, 'Real partial frame exposes the native slider');
+    click(slider.left + 0.7 * (slider.right - slider.left), slider.y);
+    assert.equal(device.state().level, 70);
+    const action = device.action();
+    assert.ok(action, 'Partial frame contains an LVGL button');
+    click(action.x, action.y);
+    assert.equal(device.state().commits, 0, 'Native Apply must stay locked before the chart');
+    edited = true;
+    cutNow();
+  },
 });
 assert.equal(cutOutcome, 'interrupted');
+assert.equal(edited, true);
+assert.deepEqual(controls, ['RESET', 'FAIL']);
+assert.equal(progress[0][2], 0);
+assert.equal(progress.at(-1)[2], 4);
+assert.equal(device.state().level, 70);
 assert.equal(device.state().failed, 1);
 assert.equal(device.state().ready, 0);
-assert.equal(await streamDocument(device, judgeStream, { retry: true, pause: () => Promise.resolve(), onSource: () => device.tick(40, rgba) }), 'ready');
+assert.equal(device.state().commits, 0);
+const interruptedPixels = pixels();
+const retry = judgeStream.replace('Level("Target airflow", 42)', 'Level("Target airflow", 15)');
+assert.notEqual(retry, judgeStream);
+assert.equal(await streamDocument(device, retry, {
+  retry: true,
+  pause: () => Promise.resolve(),
+  onControl: command => controls.push(command),
+  onSource: () => device.tick(40, rgba),
+}), 'ready');
+assert.deepEqual(controls, ['RESET', 'FAIL', 'RETRY']);
 assert.equal(device.state().ready, 1);
 assert.equal(device.state().failed, 0);
+assert.equal(device.state().level, 70, 'Retry default 15% must not overwrite touched 70%');
+assert.equal(device.state().commits, 0);
+assert.notEqual(pixels(), interruptedPixels, 'Ready frame includes the newly delivered chart');
+const recovered = device.action();
+assert.ok(recovered);
+click(recovered.x, recovered.y);
+assert.equal(device.state().applied, 70);
+assert.equal(device.state().commits, 1);
 console.log('Desk state, authored Stack edits, validation/recovery, playground streaming, and alternate layout passed.');

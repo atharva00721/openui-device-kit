@@ -116,3 +116,10 @@ test('homepage links to /playground/ in nav and hero primary button', () => {
   assert.match(home, /<nav[\s\S]*?href="\.\/playground\/"[\s\S]*?<\/nav>/, 'Expected nav link to ./playground/');
   assert.match(home, /class="horizon-cta"[^>]*href="\.\/playground\/"/, 'Expected hero primary CTA to link to ./playground/');
 });
+
+test('playground exposes three labelled streaming speeds and an accessible event log', () => {
+  const html = readFileSync(playgroundHtmlPath, 'utf8');
+  assert.match(html, /<label[^>]*for="streamSpeed">Stream speed<\/label>/);
+  assert.match(html, /<select id="streamSpeed">[\s\S]*value="slow"[\s\S]*value="normal" selected[\s\S]*value="fast"/);
+  assert.match(html, /<ol id="eventLog" role="log" aria-live="polite"/);
+});

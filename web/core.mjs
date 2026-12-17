@@ -137,18 +137,24 @@ export async function streamDocument(device, input, options = {}) {
     lineDelay = 340,
     onChunk = () => {},
     onSource = () => {},
+    onControl = () => {},
     pause = ms => new Promise(r => setTimeout(r, ms)),
     current = () => true,
   } = options;
   const program = preflightDocument(input);
 
-  device.send(retry ? 'RETRY' : 'RESET');
+  const sendControl = command => {
+    device.send(command);
+    onControl(command);
+  };
+  sendControl(retry ? 'RETRY' : 'RESET');
   const full = program + '\n';
   let wasCut = false;
   const wait = ms => cut ? Promise.race([pause(ms), cut.then(() => { wasCut = true; })]) : pause(ms);
   const stream = new ReadableStream({
     async start(controller) {
       let sent = 0;
+      let completeLines = 0;
       for (let offset = 0; offset < full.length; offset += chunkSize) {
         if (!current() || wasCut) { controller.close(); return; }
         const chunk = full.slice(offset, offset + chunkSize);
@@ -156,7 +162,8 @@ export async function streamDocument(device, input, options = {}) {
         const event = { choices: [{ delta: { content: chunk }, finish_reason: last ? 'stop' : null }] };
         controller.enqueue(encode.encode('data: ' + JSON.stringify(event) + '\n\n'));
         sent += chunk.length;
-        onChunk(sent, full.length);
+        completeLines += chunk.split('\n').length - 1;
+        onChunk(sent, full.length, completeLines);
         if (!last) {
           await wait(chunk.includes('\n') ? lineDelay : chunkDelay);
           if (!current() || wasCut) { controller.close(); return; }
@@ -176,7 +183,7 @@ export async function streamDocument(device, input, options = {}) {
     return current() ? 'ready' : 'cancelled';
   } catch (error) {
     if (!current()) return 'cancelled';
-    device.send('FAIL');
+    sendControl('FAIL');
     if (error.message === 'Stream ended without [DONE]') return 'interrupted';
     throw error;
   }

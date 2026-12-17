@@ -10,6 +10,10 @@ const streamBtn = $('streamBtn');
 const cutBtn = $('cutBtn');
 const retryBtn = $('retryBtn');
 const diagnostic = $('diagnostic');
+const speed = $('streamSpeed');
+const eventLog = $('eventLog');
+const speeds = new Map([['slow', 0.5], ['normal', 1], ['fast', 2]]);
+const pauseAtSpeed = ms => delay(ms / (speeds.get(speed.value) ?? 1));
 const delay = ms => new Promise(r => setTimeout(r, ms));
 
 const EXAMPLES = {
@@ -41,11 +45,22 @@ let streaming = false;
 let cutCurrent = null;
 let pointer = null;
 let lastPoint = [0, 0];
-let bytesSent = 0;
-let bytesTotal = 0;
+let charsSent = 0;
+let charsTotal = 0;
 let linesReceived = 0;
 let linesTotal = 0;
 let lastUI = '';
+let observedCommits = 0;
+
+function logEvent(command, detail) {
+  const event = document.createElement('li');
+  const name = document.createElement('strong');
+  name.textContent = command;
+  event.append(name, ' · ' + detail);
+  if (eventLog.children.length >= 16) eventLog.firstElementChild.remove();
+  eventLog.append(event);
+  eventLog.scrollTop = eventLog.scrollHeight;
+}
 
 const setText = (id, value) => {
   const el = $(id);
@@ -60,11 +75,13 @@ function setDiagnostic(message = '', bad = false) {
 function update() {
   if (!device) return;
   const { level, ready, applied, commits, failed, touched } = device.state();
+  if (commits > observedCommits) logEvent('APPLIED', `Native value ${applied}% · ${commits} local action${commits === 1 ? '' : 's'}`);
+  observedCommits = commits;
   const hasSlider = Boolean(device.slider());
   const hasAction = Boolean(device.action());
   const key = [
     phase, streaming, level, ready, applied, commits, failed, touched,
-    hasSlider, hasAction, bytesSent, bytesTotal, linesReceived, linesTotal,
+    hasSlider, hasAction, charsSent, charsTotal, linesReceived, linesTotal,
   ].join('|');
   if (key === lastUI) return;
   lastUI = key;
@@ -97,7 +114,7 @@ function update() {
   $('statusTag').classList.toggle('bad', phase === 'interrupted' || failed || phase === 'error');
 
   if (streaming) {
-    setText('streamProgress', `${linesReceived}/${linesTotal} lines · ${bytesSent}/${bytesTotal} B`);
+    setText('streamProgress', `${linesReceived}/${linesTotal} lines · ${charsSent}/${charsTotal} chars`);
   } else if (phase === 'interrupted' || failed) {
     setText('streamProgress', `Cut at ${linesReceived}/${linesTotal} lines — Apply locked`);
   } else if (phase === 'ready') {
@@ -135,6 +152,12 @@ function cancelStream() {
 
 async function startStream(retry = false) {
   if (!device) return;
+  const fixture = EXAMPLES['renderer-judge'].source;
+  // Only the untouched recovery example gets a deliberate new default.
+  // Preserve edited documents on retry, including edits to this example.
+  const changeDefault = retry && phase === 'interrupted' && picker.value === 'renderer-judge'
+    && source.value.trim() === fixture;
+  if (changeDefault) source.value = fixture.replace('Level("Target airflow", 42)', 'Level("Target airflow", 15)');
   const text = source.value;
   let trimmed;
   try {
@@ -144,7 +167,8 @@ async function startStream(retry = false) {
     return;
   }
   const nextLinesTotal = trimmed.split('\n').length;
-  const nextBytesTotal = trimmed.length + 1;
+  const nextCharsTotal = trimmed.length + 1;
+  let previewLogged = false;
 
   let cutResolve = null;
   const cutPromise = new Promise(resolve => { cutResolve = resolve; });
@@ -153,8 +177,8 @@ async function startStream(retry = false) {
   streaming = true;
   cutCurrent = cutResolve;
   phase = 'streaming';
-  bytesSent = 0;
-  bytesTotal = nextBytesTotal;
+  charsSent = 0;
+  charsTotal = nextCharsTotal;
   linesReceived = 0;
   linesTotal = nextLinesTotal;
   setDiagnostic(retry ? 'Retrying stream…' : 'Streaming OpenUI chunks into LVGL…', false);
@@ -164,18 +188,35 @@ async function startStream(retry = false) {
     const outcome = await streamDocument(device, text, {
       retry,
       cut: cutPromise,
-      onChunk(sent, total) {
+      onControl(command) {
         if (seq !== run) return;
-        bytesSent = sent;
-        bytesTotal = total;
+        if (command === 'RESET') {
+          eventLog.replaceChildren();
+          observedCommits = 0;
+          logEvent(command, 'Fresh stream · Apply locked');
+        } else if (command === 'RETRY') {
+          logEvent(command, changeDefault ? 'New sample default: 15%' : 'Replay the current document');
+        } else if (command === 'FAIL') {
+          const { level, commits } = device.state();
+          logEvent(command, `Apply locked · ${level < 0 ? 'no slider' : `local value ${level}%`} · ${commits} local actions`);
+        }
+      },
+      onChunk(sent, total, completeLines) {
+        if (seq !== run) return;
+        charsSent = sent;
+        charsTotal = total;
+        linesReceived = completeLines;
         update();
       },
-      onSource(prefix) {
+      onSource() {
         if (seq !== run) return;
-        linesReceived = prefix.trim().split('\n').length;
+        if (!previewLogged && !device.state().ready) {
+          previewLogged = true;
+          logEvent('PREVIEW', 'Native frame sent before completion');
+        }
         update();
       },
-      pause: delay,
+      pause: pauseAtSpeed,
       current: () => seq === run,
     });
     if (seq !== run) return;
@@ -186,6 +227,8 @@ async function startStream(retry = false) {
       setDiagnostic('Stream cut mid-way. LVGL entered the interrupted state and locked Apply. Click Retry to recover.', true);
     } else if (outcome === 'ready') {
       phase = 'ready';
+      const { level } = device.state();
+      logEvent('DONE', level < 0 ? 'Final native frame' : `Final native frame · local value ${level}%`);
       setDiagnostic(retry ? 'Retry complete. Frame rendered in LVGL (local edits preserved).' : 'Stream complete. Rendered natively in LVGL.', false);
     }
   } catch (error) {

@@ -110,6 +110,37 @@
   background: #ffffff18;
 }
 
+.playground-speed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.playground-trace {
+  margin-top: 14px;
+  padding: 10px 12px;
+  border: 1px solid #ffffff1a;
+  border-radius: 8px;
+  background: #0c0e12;
+}
+
+.playground-trace ol {
+  max-height: 8em;
+  margin: 6px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  color: #cbc5c4;
+  font: 500 12px/1.55 var(--mono);
+  overflow-wrap: anywhere;
+}
+
+.playground-trace strong {
+  color: var(--mint);
+}
+
 .playground-editor .diagnostic {
   margin-top: 12px;
   min-height: 22px;

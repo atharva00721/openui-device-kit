@@ -17,8 +17,9 @@ const dir=await mkdtemp(join(tmpdir(),'spectre-renderer-judge-'));
 const pixels=join(dir,'frame.ppm');
 const panel=spawn(panelBin,[pixels],{stdio:['pipe','pipe','inherit'],env:{}});
 const stop=new AbortController();
-const view={phase:'idle',source:'',level:-1,ready:false,applied:-1,commits:0,geometry:[],terminal:[]};
+const view={phase:'idle',source:'',level:-1,ready:false,applied:-1,commits:0,geometry:[],terminal:[],events:[]};
 let releaseStream=null,closing=false;
+function logEvent(text){view.events.push(text);if(view.events.length>12)view.events.shift();}
 function send(line){if(panel.stdin.writable)panel.stdin.write(line);}
 panel.stdin.on('error',()=>{});
 const waiters=[];
@@ -40,7 +41,9 @@ lines.on('line',line=>{
   }
   const g=/^GEOMETRY ((?:-?\d+)(?: -?\d+)*)$/.exec(line);
   if(g){view.geometry=g[1].split(' ').map(Number);waiters.shift()?.();}
-  if(m||/^APPLIED \d+$/.test(line)){
+  const applied=/^APPLIED \d+$/.test(line);
+  if(applied)logEvent(line);
+  if(m||applied){
     if(view.terminal.at(-1)!==line)view.terminal.push(line);
     if(view.terminal.length>10)view.terminal.shift();
   }
@@ -58,8 +61,10 @@ const copy={
 async function start(retry){
   view.phase=retry?'retrying':'streaming';
   view.source='';
-  if(!retry)view.terminal=[];
+  if(!retry){view.terminal=[];view.events=[];}
   send(retry?'RETRY\n':'RESET\n');state();
+  logEvent(retry?'RETRY · Source default changes to 15%':'RESET · Fresh stream');
+  let previewLogged=false;
   let readyToCut=null;
   const cutReady=retry?null:new Promise(resolve=>{readyToCut=resolve;});
   const onAbort=()=>{readyToCut?.();};
@@ -67,6 +72,7 @@ async function start(retry){
   try{
     await playJudgeStream({retry,signal:stop.signal,onFrame(frame,text){
       view.source=text;send(frame);
+      if(!previewLogged&&frame.endsWith('END|0\n')){previewLogged=true;logEvent('PREVIEW · Native frame sent before completion');}
       const synced=state();
       if(!retry&&readyToCut&&frame.includes('APPLY|')){const done=readyToCut;readyToCut=null;synced.then(done);}
     },async untilCut(){
@@ -83,10 +89,12 @@ async function start(retry){
     await state();
     if(stop.signal.aborted)return;
     view.phase='ready';
+    logEvent('DONE · Native value '+view.level+'%');
   }catch(error){
     if(stop.signal.aborted)return;
     send('FAIL\n');await state();
     if(stop.signal.aborted)return;
+    logEvent('FAIL · Apply locked · Native value '+view.level+'% · '+view.commits+' local actions');
     if(!retry&&/without \[DONE\]/.test(error.message))view.phase='interrupted';
     else {view.phase='error';console.error('Judge stream:',error.message);}
   }finally{
@@ -105,7 +113,7 @@ h1{font-size:clamp(36px,4.6vw,72px);line-height:1;letter-spacing:-.07em;font-wei
 .pane{min-width:0;background:#171a26;border:1px solid #35394b;border-radius:6px;padding:13px}
 h2{font:600 11px/1.4 ui-monospace,monospace;color:#e1ddea;text-transform:uppercase;letter-spacing:.09em;border-bottom:1px solid #393d51;padding-bottom:9px}
 pre{font:500 clamp(11px,.96vw,15px)/1.6 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:10px;color:#d6dbeb;min-height:150px}
-.terminal pre {color:#d0d8dc}.terminal .apply-line{display:block;color:#aef0d1;font-weight:750;font-size:clamp(13px,1.3vw,18px)}
+.terminal pre {color:#d0d8dc}.terminal #events{color:#aef0d1;min-height:0;margin-bottom:14px}.terminal .apply-line{display:block;color:#aef0d1;font-weight:750;font-size:clamp(13px,1.3vw,18px)}
 canvas{display:block;width:100%;height:auto;touch-action:none;background:#101723;margin-top:8px}
 .actions{display:flex;gap:13px;align-items:center;margin-top:16px;flex-wrap:wrap}
 button{border:1px solid #c5e7dd;border-radius:5px;background:#daeee7;color:#142927;font:600 15px system-ui;padding:9px 13px;min-height:44px;cursor:pointer}
@@ -124,11 +132,12 @@ button:disabled{opacity:.5;cursor:default}:focus-visible{outline:2px solid #edc3
 <div class="proof">
 <section class="pane source" aria-label="Incoming OpenUI"><h2>Incoming OpenUI</h2><pre id="source"></pre></section>
 <section class="pane" aria-label="Native renderer"><h2>Native LVGL framebuffer</h2><canvas width="480" height="360" tabindex="0" aria-label="LVGL display. Use left/right arrows to adjust; Enter applies only when native Apply is enabled."></canvas><output id="native-state"></output></section>
-<section class="pane terminal" aria-label="Native process stdout"><h2>Terminal · Native stdout</h2><pre id="terminal"></pre></section>
+<section class="pane terminal" aria-label="Stream proof and native process stdout"><h2>Stream events</h2><pre id="events" role="log" aria-live="polite"></pre><h2>Terminal · Native stdout</h2><pre id="terminal"></pre></section>
 </div></main>
 <script>
 const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d'),im=ctx.createImageData(480,360);
 const button=document.querySelector('button'),hint=document.querySelector('#hint'),source=document.querySelector('#source'),terminal=document.querySelector('#terminal'),label=document.querySelector('#native-state');
+const events=document.querySelector('#events');
 const copy=${JSON.stringify(copy)};
 const steps=[...document.querySelectorAll('#progress li')];
 let shown='',view,down=null,write=Promise.resolve(),fingerprint='';
@@ -140,6 +149,7 @@ async function status(){try{
  set(button,title);set(hint,info);
  button.disabled=!['idle','cuttable','interrupted','applied'].includes(view.phase)||(view.phase==='cuttable'&&view.level<0);
  set(source,view.source||'Waiting for the first OpenUI line…');
+ set(events,view.events.join('\\n')||'Waiting for the first event…');
  set(label,'Local '+(view.level<0?'—':view.level+'%')+' · Apply '+(view.ready?'ready':'locked')+' · '+view.commits+' commits');
  const i=['idle','streaming'].includes(view.phase)?0:['cuttable','interrupted'].includes(view.phase)?1:view.phase==='retrying'?2:3;
  steps.forEach((n,j)=>{if(i===j)n.setAttribute('aria-current','step');else n.removeAttribute('aria-current');});

@@ -47,6 +47,7 @@ test('loopback fault demo edits native 70%, locks Apply, keeps the edit after re
   try{
     const url=await until(()=>/Spectre panel: (http:\/\/127\.0\.0\.1:\d+)/.exec(transcript)?.[1],Boolean,'loopback URL');
     const state=()=>fetch(url+'/stream').then(r=>r.json());
+    assert.match(await fetch(url+'/').then(r=>r.text()), /<pre id="events" role="log"/);
     const step=async()=>assert.equal((await fetch(url+'/step',{method:'POST',headers:{origin:url}})).status,204);
     const click=async(x,y)=>{
       for(const down of [1,0]){
@@ -61,6 +62,7 @@ test('loopback fault demo edits native 70%, locks Apply, keeps the edit after re
     await step();
     const initial=await until(state,s=>s.phase==='cuttable'&&s.level===42&&s.geometry?.length===5,'native first gate');
     assert.equal(initial.ready,false);assert.equal(initial.commits,0);assert.doesNotMatch(initial.source,/chart =/);
+    assert.deepEqual(initial.events.map(line=>line.split(' ')[0]),['RESET','PREVIEW']);
     const rejectApply=initial.geometry.slice(3);
     assert.ok(rejectApply.every(n=>n>=0),'native disabled Apply has real coordinates');
     const [lo,hi,y]=initial.geometry;
@@ -73,14 +75,18 @@ test('loopback fault demo edits native 70%, locks Apply, keeps the edit after re
     await until(state,s=>s.phase==='interrupted','interruption');
     await click(...rejectApply);
     const cut=await state();assert.equal(cut.level,70);assert.equal(cut.ready,false);assert.equal(cut.commits,0);
+    assert.match(cut.events.at(-1),/^FAIL .*70% .*0 local actions/);
     await step();
     const ready=await until(state,s=>s.phase==='ready'&&s.ready&&s.geometry[3]>=0,'finished retry');
     assert.equal(ready.commits,0);assert.equal(ready.level,70);assert.match(ready.source,/airflow", 15\)/);assert.match(ready.source,/chart = History/);
+    assert.ok(ready.events.some(line=>/^RETRY .*15%/.test(line)));
+    assert.match(ready.events.at(-1),/^DONE .*70%/);
     await until(pixels,value=>Boolean(value)&&value!==preview,'changed native pixels after retry');
     await click(...ready.geometry.slice(3));
     const applied=await until(state,s=>s.phase==='applied'&&s.commits===1&&/^APPLIED 70$/m.test(transcript),'native local Apply');
     assert.equal(applied.applied,70);assert.equal(applied.level,70);
     assert.equal(applied.terminal.filter(l=>l==='APPLIED 70').length,1);
+    assert.equal(applied.events.filter(l=>l==='APPLIED 70').length,1);
     assert.equal(transcript.match(/^APPLIED 70$/gm)?.length,1);
   }finally{
     app.kill('SIGTERM');await end;
