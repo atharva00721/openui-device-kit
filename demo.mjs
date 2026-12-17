@@ -6,15 +6,14 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { decoder, demoProgram } from './renderer.mjs';
-import { liveOptions, streamPanel, renderSSE } from './live.mjs';
+import { liveOptions, streamPanel } from './live.mjs';
 
 export async function runDemo(argv = process.argv.slice(2), env = process.env) {
 if (argv[0] === '--fault-demo') {
   const { runFaultDemo } = await import('./tools/renderer-judge/desktop.mjs');
   return runFaultDemo(env);
-} else {
+}
 const live=argv[0]==='--live';
-const fault=argv[0]==='--fault-demo';
 const setupMono=argv[0]==='--setup-mono-preview';
 const setupPreview=setupMono||argv[0]==='--setup-preview';
 const localFile=!!argv[0]&&!live&&!setupPreview;
@@ -23,10 +22,9 @@ if(setupPreview&&!argv[1])throw Error('Expected the validated local preview file
 const prompt=argv.slice(1).join(' ').trim();
 if(live&&!prompt)throw Error('Usage: npm start -- --live "Describe the panel"');
 const options=live?liveOptions(env):null;
-let programSource=(live||fault)?null:argv[0]?await readFile(argv[setupPreview?1:0],'utf8'):demoProgram;
+let programSource=live?null:argv[0]?await readFile(argv[setupPreview?1:0],'utf8'):demoProgram;
 const setupFrame=setupPreview?decoder()(programSource,true):null;
-const view={mode:setupPreview?'Validated local preview':'Replay',source:'',canReplay:!!programSource&&!setupPreview,canRetry:false,local:fault};
-let waitingForViewer=fault;
+const view={mode:setupPreview?'Validated local preview':'Replay',source:'',canReplay:!!programSource&&!setupPreview,canRetry:false};
 const cancel=new AbortController();
 const dir=await mkdtemp(join(tmpdir(),'spectre-panel-'));
 const file=join(dir,'frame.ppm');
@@ -67,33 +65,15 @@ function failed(error){
   write('FAIL\n');
   console.error('Panel unavailable:',error.message);
   view.mode='Stream failed. Apply locked.';
-  view.canRetry=(live||fault)&&!programSource;
-}
-// Keyless failure drill: the same SSE decoder as --live, no network.
-function simulatedStream(retry){
-  const source=retry?demoProgram.replace('airflow", 42','airflow", 15'):demoProgram;
-  const body=new ReadableStream({
-    async start(controller){
-      const lines=source.split('\n');
-      for(const [i,line] of lines.entries()){
-        if(!retry&&i===4)break; // terminate before the chart and finish marker
-        const payload={choices:[{delta:{content:line+'\n'},finish_reason:i===4?'stop':null}]};
-        controller.enqueue(Buffer.from('data: '+JSON.stringify(payload)+'\n\n'));
-        if(i<4)await pause(!retry&&i===3?5500:500);
-      }
-      if(retry)controller.enqueue(Buffer.from('data: [DONE]\n\n'));
-      controller.close();
-    }
-  });
-  return renderSSE(new Response(body,{headers:{'Content-Type':'text/event-stream'}}),showFrame);
+  view.canRetry=live&&!programSource;
 }
 async function generate(){
   const retry=view.canRetry;
   if(retry)write('RETRY\n');
-  view.canRetry=false;view.source='';view.mode=fault?'Simulated SSE':'Generating';
+  view.canRetry=false;view.source='';view.mode='Generating';
   try{
-    programSource=fault?await simulatedStream(retry):await streamPanel(options,prompt,showFrame,cancel.signal);
-    view.mode=fault?'Local retry complete':'Generated';view.canReplay=true;
+    programSource=await streamPanel(options,prompt,showFrame,cancel.signal);
+    view.mode='Generated';view.canReplay=true;
   }catch(error){failed(error);}
 }
 async function play(){
@@ -125,7 +105,7 @@ main.file-preview {width:min(100vw,1080px)}
 .file-preview pre {font-size:16px;line-height:1.65}
 @media(max-width:650px){.file-preview .columns{grid-template-columns:1fr}.file-preview details{order:0}}
 </style><main class="${localFile?'file-preview':''}"><small>${setupPreview?'OPENUI RENDERER / LOCAL PREVIEW':'OPENUI RENDERER / LIVE SIMULATOR'}</small><h1>${localFile?'OpenUI → Native LVGL':'OpenUI Device Kit'}</h1>
-<p>${setupPreview?'This is your validated OpenUI layout rendered by native LVGL. Preview only; no board or model connection and no external network request.':fault?'Move the slider now. This local stream will cut out. Retry when it fails: the incoming default is 15%, but your edit wins.':'This local preview renders the supplied OpenUI as native LVGL widgets.'}</p>
+<p>${setupPreview?'This is your validated OpenUI layout rendered by native LVGL. Preview only; no board or model connection and no external network request.':'This local preview renders the supplied OpenUI as native LVGL widgets.'}</p>
 <div class="columns"><div><canvas width="${previewWidth}" height="${previewHeight}" aria-label="Native LVGL simulator display"></canvas>
 <button type="button" ${setupPreview?'hidden':''} disabled>Replay stream</button><output aria-live="polite"></output></div>
 <details ${localFile?'open':''}><summary>OpenUI source</summary><pre></pre></details></div></main><script>
@@ -134,7 +114,7 @@ const replay=document.querySelector('button'),statusText=document.querySelector(
 async function inspect(){try{
   const state=await (await fetch('/stream',{cache:'no-store'})).json();
   replay.disabled=!state.canReplay&&!state.canRetry;
-  replay.textContent=state.canRetry?(state.local?'Retry locally':'Retry generation (new API call)'):(state.local?'Restart drill':'Replay stream');
+  replay.textContent=state.canRetry?'Retry generation (new API call)':'Replay stream';
   if(statusText.textContent!==state.mode)statusText.textContent=state.mode;
   if(code.textContent!==state.source)code.textContent=state.source;
 }catch{}setTimeout(inspect,250);}
@@ -171,7 +151,6 @@ const server=createServer(async (req,res)=>{
       res.end(req.method==='HEAD'?undefined:html);return;
     }
     if(url.pathname==='/stream'&&req.method==='GET'){
-      if(waitingForViewer){waitingForViewer=false;generate();}
       res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify(view));return;
     }
     if(url.pathname==='/frame'&&req.method==='GET'){
@@ -190,9 +169,7 @@ const server=createServer(async (req,res)=>{
       }
       if(url.pathname==='/replay'){
         if(!view.canReplay){res.writeHead(409).end();return;}
-        if(fault){
-          write('RESET\n');programSource=null;view.canReplay=false;generate();
-        }else play();
+        play();
         res.writeHead(204).end();return;
       }
     }
@@ -205,8 +182,7 @@ process.on('SIGINT',cleanup);process.on('SIGTERM',cleanup);
 if(!setupMono)panel.on('exit',cleanup);
 server.listen(Number(env.PORT??4173),'127.0.0.1');await once(server,'listening');
 console.log('Spectre panel: http://127.0.0.1:'+server.address().port);
-if(!setupMono&&panel.pid&&!fault){if(setupPreview)showFrame(setupFrame,programSource);else if(live)generate();else play();}
-}
+if(!setupMono&&panel.pid){if(setupPreview)showFrame(setupFrame,programSource);else if(live)generate();else play();}
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
