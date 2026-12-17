@@ -8,16 +8,13 @@ trap 'rm -rf -- "$scratch"' EXIT
 lvgl="$scratch/lvgl-install"
 installed="$scratch/spectre-install"
 
-echo "::group::Toolchain and Node tests"
+echo "::group::Toolchain and npm dependencies"
 node --version
 npm --version
 "${CXX:-c++}" --version
 cmake --version
 pkg-config --version
-# This discovers the USB, parser/SSE and attention tests. The USB tests use fake
-# peers and require no OS serial binding.
 npm ci --ignore-scripts --no-audit --no-fund
-npm test
 echo "::endgroup::"
 
 echo "::group::Build LVGL once and install the SDK"
@@ -55,6 +52,9 @@ mkdir -p .build
 common=(-std=c++17 -O2 -I"$lvgl/include/lvgl" -I"$installed/include")
 archives=("$installed/lib/libspectre_panel.a" "$lvgl/lib/liblvgl.a")
 "${CXX:-c++}" "${common[@]}" panel.cpp "${archives[@]}" -pthread -lm -o .build/panel
+# Run Node tests only after linking the real HTTP preview and fault demo host.
+# The USB tests use fake peers and require no OS serial binding.
+SPECTRE_REQUIRE_NATIVE_TESTS=1 npm test
 node native-smoke.mjs
 node native-layout.mjs
 node native-live.mjs
