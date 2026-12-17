@@ -18,7 +18,7 @@ python3 -m pip --isolated install --disable-pip-version-check \
   --requirement "$scratch/zig.lock"
 
 cd web
-# The demo build can download a hosted MP4; verification never does.
+# Verification uses only the checked-out source and pinned build dependencies.
 test ! -e .toolchain
 ln -s "$scratch/toolchain" .toolchain
 trap 'rm -f .toolchain; rm -rf -- "$scratch"' EXIT

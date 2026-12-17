@@ -1,6 +1,19 @@
 #!/usr/bin/env bash
 # Run from the repository root: bash web/build.sh [path/to/the/desktop-demo.mp4]
 set -euo pipefail
+if (( $# > 1 )); then
+  echo "Usage: bash web/build.sh [path/to/the/desktop-demo.mp4]" >&2
+  exit 2
+fi
+# Resolve an optional asset from the caller's directory before changing directories.
+video="${1-}"
+if [[ -n "$video" && "$video" != /* ]]; then
+  video="$PWD/$video"
+fi
+if [[ $# -eq 1 && ( ! -f "$video" || ! -s "$video" ) ]]; then
+  echo "Optional walkthrough is not a non-empty file: ${1-}" >&2
+  exit 2
+fi
 cd "$(dirname "$0")"
 if [[ ! -f ../.deps/lvgl/lvgl.h ]]; then
   echo 'Run make deps at the repository root first.' >&2
@@ -19,10 +32,8 @@ npm ci --ignore-scripts --no-fund --no-audit
 bash bundle.sh
 npm test
 bash notices.sh
-if [[ $# -gt 0 ]]; then
-  cp "$1" site/demo.mp4
-elif [[ ! -f site/demo.mp4 ]]; then
-  curl -fsSL https://spectre-panel.vercel.app/demo.mp4 -o site/demo.mp4
-  python3 -c 'import hashlib, pathlib; assert hashlib.sha256(pathlib.Path("site/demo.mp4").read_bytes()).hexdigest()=="eb43d265b7861f4426ef6dda8385921e977b6e9dcb91e9def20d1993d4d6a990", "Unexpected walkthrough hash. Supply your own MP4 explicitly."'
+# A clean source build does not depend on an already-deployed website.
+if [[ -n "$video" && ! "$video" -ef site/demo.mp4 ]]; then
+  cp "$video" site/demo.mp4
 fi
 echo 'Static files ready in web/site. From the repo root: python3 -m http.server -b 127.0.0.1 -d web/site 4174'

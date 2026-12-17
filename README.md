@@ -12,7 +12,7 @@ make deps && make -j4
 npm start -- examples/ship-it.oui
 ```
 
-Open [127.0.0.1:4173](http://127.0.0.1:4173/). This streams the [Renderer track’s starter document](https://www.burnthechat.com/#renderer) unchanged into LVGL: the **All green** heading, **Tests / 188** stat, and the native **Ship it** button. The button is disabled because the source declares no action.
+Leave the server running and open the URL printed in your terminal (by default [127.0.0.1:4173](http://127.0.0.1:4173/)). The first native build compiles LVGL and may take a few minutes. This streams the [Renderer track’s starter document](https://www.burnthechat.com/#renderer) unchanged into LVGL: the **All green** heading, **Tests / 188** stat, and the native **Ship it** button. The button is disabled because the source declares no action.
 
 Stop the first server with Ctrl+C, then run the interruptible control example on the same local URL:
 
@@ -23,7 +23,7 @@ npm start -- --fault-demo
 1. Click **Start stream**. Move the native slider from **42%** to **70%** while the UI is arriving.
 2. Click **Cut stream** before the chart appears. The response closes before its final marker; **Apply** stays locked and nothing is committed.
 3. Click **Retry stream**. The same control arrives with a new **15%** default, but your **70%** edit survives.
-4. Click **Apply** once after completion. The process prints `APPLIED 70` for that local event. No API or hardware command is sent.
+4. Click **Apply** on the LVGL display once after completion (or focus the canvas and press Enter). The process prints `APPLIED 70` for that local event. No API or hardware command is sent.
 
 ## Use the CLI or embed the SDK
 
@@ -36,7 +36,7 @@ node ./bin/openui-lvgl.mjs preview examples/ship-it.oui --port 4173
 node ./bin/openui-lvgl.mjs fault-demo --port 4173
 ```
 
-`validate` and `frame` accept `-` for stdin and require no native build. `preview` and `fault-demo` use the native LVGL binary built with `make deps && make -j4`.
+`validate` and `frame` accept `-` for stdin and require no native build. `preview` and `fault-demo` use the native LVGL binary built with `make deps && make -j4`. If 4173 is occupied, set `--port 4175` (or `PORT=4175 npm start -- examples/ship-it.oui`). For usage, run `npm start -- --help` or `node ./bin/openui-lvgl.mjs --help`.
 
 To embed the C++17 LVGL renderer (`spectre_panel` / `Spectre::Panel`) directly in your own CMake application, see [docs/embed.md](docs/embed.md) and the minimal example in [sdk/examples/embed/](sdk/examples/embed/).
 
@@ -75,6 +75,6 @@ On a clean stream, the official parser progressively supplies supported snapshot
 
 - **[Install the C++ SDK](sdk/)** · **[Public API and frame contract](sdk/CONTRACT.md)**. Your host supplies display, input, and ticks; link `Spectre::Panel`. The C++ library draws validated frames and does not require Node.js, the browser, or a model itself.
 - **[Compose your own layout](COMPOSITION.md)** (source checkout) or pass a supported file to `npm start -- path/to/layout.oui`. The supported desktop live provider mode is opt-in: `npm start -- --live "Make a greenhouse humidity panel"` with explicitly configured `SPECTRE_BASE_URL`, `SPECTRE_MODEL`, and any required `SPECTRE_API_KEY`. It uses OpenAI-compatible text SSE, can make billable calls, and is not used by either demo. The integration check uses a mock provider.
-- **[Browser lab](https://spectre-panel.vercel.app/examples/recovery/)**. The hosted playground may lag this source.
+- **[Browser playground](https://spectre-panel.vercel.app/playground/)** · **[Rebuild the WASM simulator from source](web/README.md#rebuild)**. The hosted playground may lag this source.
 
 Experimental device tooling (sensor recipes, USB installer, headless ESP32-S3 firmware) is documented in the source checkout’s [LABS.md](LABS.md). It is not part of the renderer and has not been tested on a physical display.

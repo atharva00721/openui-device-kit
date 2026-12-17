@@ -15,7 +15,7 @@ The supported subset is a `Panel` or `Stack` root with `Card`, `TextContent`, `B
 
 ## Rebuild
 
-Tested on Linux with Node 22+, npm, Git, GNU Make, Python 3, pip and curl. From the repository root:
+Tested on Linux with Node 22+, npm, Git, GNU Make, Python 3 and pip. From the repository root:
 
 ```sh
 make deps
@@ -25,6 +25,6 @@ python3 -m http.server -b 127.0.0.1 -d web/site 4174
 
 Open http://127.0.0.1:4174 for the display or http://127.0.0.1:4174/attention/ for Needs me. The build installs a pinned Zig compiler under `web/.toolchain` only. Its WASI target is single-threaded; `guard.py` excludes Zig 0.13's thread-only libc++ files. The native WASI ABI is implemented in `sdk/hosts/wasm.cpp`, linked to the same SDK as the desktop runner. `adapt.py` only changes the shared SSE transport's byte counter to a browser-compatible `TextEncoder`; it does not rewrite any C++.
 
-The build runs the recovery, custom-playground and attention-policy smoke tests. Re-run with `cd web && npm test`. To avoid downloading the hash-checked walkthrough, supply your own MP4: `bash web/build.sh /absolute/path/to/demo.mp4`.
+The build runs the recovery, custom-playground and attention-policy smoke tests. Re-run with `cd web && npm test`. The build never fetches video from the deployed site. If you want to include a local walkthrough in a static bundle, supply it explicitly: `bash web/build.sh path/to/demo.mp4`. This copies it to `web/site/demo.mp4`; the recovery page links to the separate hosted walkthrough.
 
 Deploy **only** `web/site` as a static project. The site config requests no indexing but does not restrict access.

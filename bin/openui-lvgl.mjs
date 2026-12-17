@@ -8,6 +8,13 @@ const MAX_INPUT_BYTES = 64 * 1024;
 const DEFAULT_PANEL_BIN = fileURLToPath(new URL('../.build/panel', import.meta.url));
 const PKG_PATH = new URL('../package.json', import.meta.url);
 
+const COMMAND_USAGE = {
+  validate: 'openui-lvgl validate <file.oui|->',
+  frame: 'openui-lvgl frame <file.oui|->',
+  preview: 'openui-lvgl preview <file.oui> [--port N]',
+  'fault-demo': 'openui-lvgl fault-demo [--port N]',
+};
+
 const HELP = `Usage:
   openui-lvgl validate <file.oui|->     Validate an OpenUI Lang document
   openui-lvgl frame <file.oui|->        Print decoded LVGL V1 frame lines
@@ -129,6 +136,11 @@ async function main() {
     return;
   }
 
+  if (args.length === 2 && ['--help', '-h'].includes(args[1]) && Object.hasOwn(COMMAND_USAGE, cmd)) {
+    process.stdout.write(`Usage: ${COMMAND_USAGE[cmd]}\n`);
+    return;
+  }
+
   if (cmd === '--version' || cmd === '-v') {
     const pkg = JSON.parse(await readFile(PKG_PATH, 'utf8'));
     process.stdout.write(`${pkg.version}\n`);
@@ -137,7 +149,7 @@ async function main() {
 
   if (cmd === 'validate' || cmd === 'frame') {
     if (args.length !== 2) {
-      fail(`Usage: openui-lvgl ${cmd} <file.oui|->`);
+      fail(`Usage: ${COMMAND_USAGE[cmd]}`);
     }
     const { text, bytes } = await readInput(args[1]);
     const frame = decoder()(text, true);
@@ -152,7 +164,7 @@ async function main() {
   if (cmd === 'preview') {
     const { port, positional } = parsePortFlags(args.slice(1));
     if (positional.length !== 1) {
-      fail('Usage: openui-lvgl preview <file.oui> [--port N]');
+      fail(`Usage: ${COMMAND_USAGE.preview}`);
     }
     const filePath = positional[0];
     if (filePath === '-') {
@@ -168,7 +180,7 @@ async function main() {
   if (cmd === 'fault-demo') {
     const { port, positional } = parsePortFlags(args.slice(1));
     if (positional.length !== 0) {
-      fail('Usage: openui-lvgl fault-demo [--port N]');
+      fail(`Usage: ${COMMAND_USAGE['fault-demo']}`);
     }
     const env = port !== undefined ? { ...process.env, PORT: port } : process.env;
     await requirePanelBinary(env);

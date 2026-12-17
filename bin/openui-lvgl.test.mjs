@@ -82,6 +82,33 @@ function startPreview(panelPath) {
   return { ready, stop };
 }
 
+test('source quickstart help works without starting a preview', async () => {
+  const { stdout, stderr } = await execFileAsync(process.execPath, ['demo.mjs', '--help'], { cwd: root, env: {}, timeout: 5000 });
+  assert.equal(stderr, '');
+  assert.match(stdout, /npm start -- --fault-demo/);
+  assert.match(stdout, /make deps && make -j4/);
+  assert.match(stdout, /127\.0\.0\.1:4173/);
+
+  const cliHelp = await runCli(['--help'], { env: {} });
+  assert.equal(cliHelp.code, 0, cliHelp.stderr);
+  assert.match(cliHelp.stdout, /openui-lvgl preview/);
+  assert.match(cliHelp.stdout, /openui-lvgl fault-demo/);
+});
+
+test('subcommand help exits successfully without reading a file or starting a preview', async () => {
+  for (const cmd of ['validate', 'frame', 'preview', 'fault-demo']) {
+    for (const flag of ['--help', '-h']) {
+      const { code, stdout, stderr } = await runCli([cmd, flag], { env: {} });
+      assert.equal(code, 0, stderr);
+      assert.equal(stderr, '');
+      assert.ok(stdout.startsWith(`Usage: openui-lvgl ${cmd} `), stdout);
+    }
+  }
+  const invalid = await runCli(['validate', '--help', shipIt], { env: {} });
+  assert.equal(invalid.code, 1, invalid.stderr);
+  assert.match(invalid.stderr, /^Usage: openui-lvgl validate/);
+});
+
 test('validate accepts examples/ship-it.oui and reports byte count', async () => {
   const { code, stdout, stderr } = await runCli(['validate', shipIt]);
   assert.equal(code, 0, stderr);

@@ -210,5 +210,16 @@ if(!setupMono&&panel.pid&&!fault){if(setupPreview)showFrame(setupFrame,programSo
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  await runDemo();
+  if (['--help', '-h'].includes(process.argv[2])) {
+    console.log(`Usage:
+  npm start -- [file.oui]          Stream a local file into native LVGL
+  npm start -- --fault-demo         Run the local interrupt-and-retry proof
+  npm start -- --live '<prompt>'    Optional model stream; requires provider configuration
+
+Build: npm ci --ignore-scripts && make deps && make -j4
+Open the URL printed at startup (default http://127.0.0.1:4173/).
+Set PORT=4175 before npm start to use a different port.`);
+  } else {
+    await runDemo();
+  }
 }

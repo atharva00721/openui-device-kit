@@ -2,7 +2,7 @@ LVGL := .deps/lvgl
 SDK_SRC := sdk/src/panel.cpp sdk/src/bridge.cpp
 SDK_HDR := sdk/include/spectre/panel.hpp sdk/include/spectre/bridge.hpp sdk/hosts/framebuffer.hpp
 CFLAGS := -O2 -DLV_CONF_INCLUDE_SIMPLE -I. -I$(LVGL)
-SRC = $(shell find $(LVGL)/src -name '*.c')
+SRC = $(shell if test -d $(LVGL)/src; then find $(LVGL)/src -name '*.c'; fi)
 OBJ = $(patsubst $(LVGL)/src/%,.build/lvgl/%,$(SRC:.c=.o))
 .PHONY: all deps clean mono mono-check
 all: .build/panel
