@@ -18,10 +18,10 @@ target_link_libraries(my-app PRIVATE spectre_panel lvgl::lvgl)
 
 Your `lv_conf.h` should enable `LV_USE_FLEX`, `LV_USE_LABEL`, `LV_USE_BUTTON`, `LV_USE_SLIDER`, and `LV_USE_CHART`.
 
-To generate V1 frame text from an OpenUI Lang file during development:
+To generate V1 frame text from the source checkout (after `npm ci --ignore-scripts`):
 
 ```sh
-npx openui-lvgl frame examples/ship-it.oui
+node ./bin/openui-lvgl.mjs frame examples/ship-it.oui
 ```
 
 ## 2. Attach and detach
