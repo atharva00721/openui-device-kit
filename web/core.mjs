@@ -111,3 +111,72 @@ export async function playDocument(device, input, onSource, pause, current) {
     throw Error(error.message==='Incomplete or invalid OpenUI program'?'Invalid or incomplete OpenUI. Check names, quotes, closing brackets, and any missing references.':error.message);
   }
 }
+
+/**
+ * Stream an OpenUI document in small chunks into the LVGL panel.
+ * Validates the full program before sending RESET/RETRY so parser errors
+ * leave the last good framebuffer intact.
+ */
+export async function streamDocument(device, input, options = {}) {
+  const {
+    retry = false,
+    cut = null,
+    chunkSize = 12,
+    chunkDelay = 45,
+    lineDelay = 340,
+    onChunk = () => {},
+    onSource = () => {},
+    pause = ms => new Promise(r => setTimeout(r, ms)),
+    current = () => true,
+  } = options;
+  const program = input.trim().replace(/\r\n?/g, '\n');
+  if (!program) throw Error('Enter a short OpenUI document before streaming.');
+  if (program.length > 8192) throw Error('Keep OpenUI source under 8,192 characters.');
+  if (program.startsWith('```')) throw Error('Paste OpenUI source only, without markdown fences.');
+  try {
+    decoder()(program, true);
+  } catch (error) {
+    throw Error(error.message === 'Incomplete or invalid OpenUI program'
+      ? 'Invalid or incomplete OpenUI. Check names, quotes, closing brackets, and any missing references.'
+      : error.message);
+  }
+
+  device.send(retry ? 'RETRY' : 'RESET');
+  const full = program + '\n';
+  let wasCut = false;
+  const wait = ms => cut ? Promise.race([pause(ms), cut.then(() => { wasCut = true; })]) : pause(ms);
+  const stream = new ReadableStream({
+    async start(controller) {
+      let sent = 0;
+      for (let offset = 0; offset < full.length; offset += chunkSize) {
+        if (!current() || wasCut) { controller.close(); return; }
+        const chunk = full.slice(offset, offset + chunkSize);
+        const last = offset + chunkSize >= full.length;
+        const event = { choices: [{ delta: { content: chunk }, finish_reason: last ? 'stop' : null }] };
+        controller.enqueue(encode.encode('data: ' + JSON.stringify(event) + '\n\n'));
+        sent += chunk.length;
+        onChunk(sent, full.length);
+        if (!last) {
+          await wait(chunk.includes('\n') ? lineDelay : chunkDelay);
+          if (!current() || wasCut) { controller.close(); return; }
+        }
+      }
+      if (!current() || wasCut) { controller.close(); return; }
+      controller.enqueue(encode.encode('data: [DONE]\n\n'));
+      controller.close();
+    }
+  });
+  try {
+    await renderSSE(new Response(stream, { headers: { 'Content-Type': 'text/event-stream' } }), (frame, source) => {
+      if (!current()) return;
+      device.send(frame);
+      onSource(source);
+    });
+    return current() ? 'ready' : 'cancelled';
+  } catch (error) {
+    if (!current()) return 'cancelled';
+    device.send('FAIL');
+    if (error.message === 'Stream ended without [DONE]') return 'interrupted';
+    throw error;
+  }
+}
