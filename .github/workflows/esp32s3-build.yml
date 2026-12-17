@@ -1,7 +1,7 @@
 name: ESP32-S3 reference build
 on:
   push:
-    branches: [spectre-panel-v0.1, spectre-device-setup]
+    branches: [main, spectre-panel-v0.1, spectre-device-setup]
     paths:
       - '.github/workflows/esp32s3-build.yml'
       - 'firmware/esp32s3/**'

@@ -1,7 +1,7 @@
 name: WebAssembly and browser bundle
 on:
   push:
-    branches: [spectre-panel-v0.1]
+    branches: [main, spectre-panel-v0.1]
     paths:
       - '.github/workflows/wasm-checks.yml'
       - '.github/scripts/fetch-lvgl.sh'
