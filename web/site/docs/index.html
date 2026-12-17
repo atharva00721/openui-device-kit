@@ -99,7 +99,7 @@ node tools/spectre-setup/cli.mjs send room.oui --port "$PORT" --confirm "$CONFIR
         <dl class="docs-profiles">
           <div><dt><code>esp32s3-headless</code></dt><dd>Default 480 × 360 reference. It does not imply a screen or pin mapping.</dd></div>
           <div><dt><code>esp32-s3-eye-v2.2</code></dt><dd>240 × 240 factory-display reference. The BME280 layout stacks three readouts; the desktop preview does not verify the actual panel.</dd></div>
-          <div><dt>HC-SR04 / 128 × 64</dt><dd>Separate preview-only work. Not part of this quickstart or a supported USB send target; live distance sensing and a physical OLED have not been verified.</dd></div>
+          <div><dt>HC-SR04 / 128 × 64</dt><dd>If your checkout lists <code>oled-128x64-preview</code>, the HC-SR04 layout renders a 128 × 64 monochrome LVGL preview from seeded replay or a supplied JSON snapshot. It does not read the sensor, drive an OLED, infer wiring, or support USB send.</dd></div>
         </dl>
         <p>Use <code>node tools/spectre-setup/cli.mjs profiles</code> to list the profiles in your checkout. Generation uses seeded readings, not a model, live sensors or autodetected wiring. Keep <code>Level</code> and <code>Apply</code> in the simulator or in a host integration with its own action policy.</p>
       </section>
