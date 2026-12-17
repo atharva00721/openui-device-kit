@@ -6,17 +6,17 @@ import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 
 export const rootPath=fileURLToPath(new URL('../..',import.meta.url));
-export async function previewDocument(doc,{signal,root=rootPath}={}){
+export async function previewDocument(doc,{signal,mono=false,root=rootPath}={}){
   if(signal?.aborted)throw signal.reason;
-  try{await access(join(root,'.build','panel'),constants.X_OK)}
-  catch{throw Error('Build the local LVGL renderer once from the repo root: make deps && make -j4. The preview does not connect to USB or a model.')}
+  try{await access(join(root,'.build',mono?'panel-mono':'panel'),constants.X_OK)}
+  catch{throw Error(`Build the local LVGL renderer once from the repo root: make deps && ${mono?'make mono':'make -j4'}. The preview does not connect to USB or a model.`)}
   const dir=await mkdtemp(join(tmpdir(),'spectre-validated-preview-'));
   const input=join(dir,'preview.oui');
   try{
     await writeFile(input,doc.source,{mode:0o600,flag:'wx'});
     if(signal?.aborted)throw signal.reason;
     await new Promise((resolve,reject)=>{
-      const child=spawn(process.execPath,['demo.mjs','--setup-preview',input],{
+      const child=spawn(process.execPath,['demo.mjs',mono?'--setup-mono-preview':'--setup-preview',input],{
         cwd:root,stdio:['ignore','inherit','inherit'],env:{PORT:'0'}
       });
       const stop=()=>child.kill('SIGTERM');

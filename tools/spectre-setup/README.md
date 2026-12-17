@@ -27,6 +27,27 @@ on a **480×360 desktop surface**, regardless of the selected reference display.
 It is a passive preview, not a device connection or touch test; Ctrl-C stops it.
 Validation and dry-run need no native build and never open a port.
 
+## HC-SR04 on a provisional monochrome OLED profile
+
+Use deterministic sample replay, or supply one bounded JSON snapshot already
+produced by your own local sensor software. This tool does not open a sensor,
+write an ESP32 project, fetch readings, wire a display or determine its controller.
+
+```sh
+node tools/spectre-setup/cli.mjs generate --sensor "HC-SR04 distance monitor" --display oled-128x64-preview > distance.oui
+# Optional: add --readings snapshot.json, or pipe JSON and use --readings -
+node tools/spectre-setup/cli.mjs validate distance.oui --display oled-128x64-preview
+make deps && make mono
+node tools/spectre-setup/cli.mjs preview distance.oui --display oled-128x64-preview
+```
+
+The tiny backend draws **real 128×64 black/white LVGL pixels** and rejects
+content that does not fit; the ordinary desktop preview stays 480×360.
+Seeded replay and supplied snapshots are labeled separately. Stale and no-echo
+inputs show a missing distance, not a fabricated reading. This profile is
+strictly preview-only: no USB sending, flashing, GPIO mapping, SSD1306/SH1106
+selection or physical display claim. See the [starter guide](../../examples/first-run/).
+
 ## Deliberately send one read-only layout
 
 Install the USB binding once. Use the native USB connector with a data-capable

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
+import { Readable } from 'node:stream';
 import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -130,4 +131,44 @@ test('bounded file reads reject directories, invalid utf-8, and oversized files'
     await writeFile(f,sample);
     assert.equal(await readSource(f),sample);
   }finally{await rm(d,{recursive:true,force:true})}
+});
+
+
+const oled='oled-128x64-preview';
+const distance={schema:'spectre.hc-sr04.snapshot.v1',status:'ok',distanceCm:64.2,ageMs:250,staleAfterMs:1000,nearWithinCm:50};
+test('HC-SR04 replay or local file and stdin render a supported 128×64 document',async()=>{
+  const a=await runSetup(['generate','--sensor','HC-SR04 distance monitor','--display',oled],{...deps,serial:noSerial});
+  assert.match(a.source,/REPLAY/);
+  assert.match(a.frame,/^BEGIN\|DISTANCE\n/);
+  const b=await runSetup(['generate','--sensor','hc-sr04','--display',oled,'--readings','-'],{
+    ...deps,serial:noSerial,stdin:Readable.from([Buffer.from(JSON.stringify(distance))])
+  });
+  assert.match(b.frame,/READOUT\|DISTANCE\|64.2\| cm/);
+  assert.doesNotMatch(b.source,/REPLAY/);
+  const dir=await mkdtemp(join(tmpdir(),'spectre-distance-test-'));
+  try{
+    const file=join(dir,'distance.json');
+    await writeFile(file,JSON.stringify({...distance,ageMs:1000}));
+    const stale=await runSetup(['generate','--sensor','hc-sr04','--display',oled,'--readings',file],{...deps,serial:noSerial});
+    assert.match(stale.frame,/STALE/);
+    assert.match(stale.frame,/-- cm/);
+    assert.doesNotMatch(stale.frame,/64.2/);
+    await writeFile(file,'{}');
+    await assert.rejects(runSetup(['generate','--sensor','hc-sr04','--display',oled,'--readings',file],{...deps,serial:noSerial}));
+  }finally{await rm(dir,{recursive:true,force:true})}
+});
+
+test('OLED preview rejects unsupported layouts and never reaches a USB driver',async()=>{
+  await assert.rejects(runSetup(['send','file.oui','--display',oled,'--dry-run'],{...deps,serial:noSerial}),/preview-only/);
+  await assert.rejects(runSetup(['send','file.oui','--display',oled,'--port',path,'--confirm',good.confirmation],{...deps,serial:noSerial}),/preview-only/);
+  await assert.rejects(runSetup(['doctor','--display',oled,'--port',path],{...deps,serial:noSerial}),/preview-only/);
+  await assert.rejects(runSetup(['generate','--display',oled,'--sensor','bme280'],{...deps,serial:noSerial}),/only the HC-SR04/);
+  await assert.rejects(runSetup(['generate','--sensor','bme280','--readings','missing.json'],{...deps,serial:noSerial}),/only for an HC-SR04/);
+  await assert.rejects(runSetup(['validate','file.oui','--display','ssd1306'],{...deps,serial:noSerial}),/Unknown display profile/);
+  await assert.rejects(runSetup(['validate','file.oui','--display',oled],{...deps,serial:noSerial}),/one distance/);
+  const recipe=await runSetup(['generate','--sensor','hc-sr04','--display',oled],{...deps,serial:noSerial});
+  let called=false;
+  await runSetup(['preview','file.oui','--display',oled],{...deps,serial:noSerial,input:async()=>recipe.source,
+    preview:async(doc,{mono})=>{called=true;assert.equal(mono,true);assert.equal(doc.frame,recipe.frame)}});
+  assert.equal(called,true);
 });

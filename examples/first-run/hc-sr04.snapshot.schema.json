@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Spectre HC-SR04 read-only snapshot v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "status", "distanceCm", "ageMs", "staleAfterMs", "nearWithinCm"],
+  "properties": {
+    "schema": { "const": "spectre.hc-sr04.snapshot.v1" },
+    "status": { "enum": ["ok", "no-echo"] },
+    "distanceCm": {
+      "description": "Finite displayable distance in centimeters, or null for no echo. The display cap is not a sensor operating range.",
+      "anyOf": [{ "type": "number", "minimum": 0.1, "maximum": 999.9 }, { "type": "null" }]
+    },
+    "ageMs": { "type": "integer", "minimum": 0, "maximum": 86400000 },
+    "staleAfterMs": { "type": "integer", "minimum": 1, "maximum": 86400000 },
+    "nearWithinCm": { "type": "number", "minimum": 0.1, "maximum": 999.9 }
+  },
+  "if": { "properties": { "status": { "const": "ok" } } },
+  "then": { "properties": { "distanceCm": { "type": "number" } } },
+  "else": { "properties": { "distanceCm": { "type": "null" } } }
+}

@@ -2,7 +2,8 @@
 
 Type a known sensor name to generate a useful screen. **Nothing reads a sensor
 or drives equipment.** This example recognizes `BME280`, `BME280 room monitor`,
-and `BME280 environment monitor`. It converts a small, fixed replay into
+and `BME280 environment monitor`. If you already use an ultrasonic sensor,
+there is a separate [HC-SR04 distance recipe](./HC-SR04.md). BME280 converts a small, fixed replay into
 OpenUI without an account, key, network call, or model. A different part, such
 as BMP280, is not treated as BME280.
 
@@ -109,7 +110,7 @@ The last layout lives in RAM and does not persist through a power cycle.
 
 | What you see | What to check |
 |---|---|
-| Unknown sensor or display | Run `npm run setup -- profiles` for display IDs. Use the exact BME280 name for the only bundled recipe. Unsupported parts do not generate a best guess. |
+| Unknown sensor or display | Run `npm run setup -- profiles` for display IDs. Use the exact BME280 or HC-SR04 name for a bundled recipe. Unsupported parts do not generate a best guess. |
 | No suitable port | Choose the board's native USB connector and a data-capable cable. List again after reconnecting. On macOS expect `/dev/cu.usbmodem…`; on Linux expect `/dev/ttyACM…`. A USB-to-UART bridge is not the reference transport. |
 | Port absent, busy, or permission denied | Close other monitors, then list again and check the exact device path. Resolve access for this one device through your intended OS setup; the tool does not alter permissions. |
 | Wrong firmware, target identity, dimensions, or capabilities | Stop. Confirm the physical board, selected display ID and matching firmware guide. A similar connector or viewport is not enough. Do not use another port or another firmware automatically. |

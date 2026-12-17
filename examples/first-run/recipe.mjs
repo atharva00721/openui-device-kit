@@ -2,9 +2,14 @@ import { constants, openSync, readSync, closeSync, fstatSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { hcsr04Source, readDistanceInput } from './hc-sr04.mjs';
+export { hcsr04Source, readDistanceInput } from './hc-sr04.mjs';
 
 const seed = new URL('./bme280.replay.json', import.meta.url);
-const aliases = new Set(['bme280', 'bme280 room monitor', 'bme280 environment monitor']);
+const aliases = new Map([
+  ['bme280','bme280'],['bme280 room monitor','bme280'],['bme280 environment monitor','bme280'],
+  ['hc-sr04','hc-sr04'],['hc-sr04 distance monitor','hc-sr04'],['hc-sr04 presence monitor','hc-sr04'],
+]);
 const keys = (value, fields) => value !== null && typeof value === 'object' &&
   !Array.isArray(value) && Object.keys(value).length === fields.length &&
   fields.every(field => Object.hasOwn(value, field));
@@ -12,9 +17,10 @@ const bounded = (n, min, max) => Number.isFinite(n) && n >= min && n <= max;
 const show = n => String(Math.round(n * 10) / 10); // one decimal on the display, not a precision claim
 
 export function resolveSensor(query) {
-  if (typeof query !== 'string' || query.length > 64 || !aliases.has(query.trim().replace(/\s+/g, ' ').toLowerCase()))
-    throw Error('Unknown sensor recipe. Try BME280 or "BME280 room monitor". No layout was generated.');
-  return 'bme280';
+  const key = typeof query==='string'&&query.length<=64 ? query.trim().replace(/\s+/g,' ').toLowerCase() : '';
+  const sensor=aliases.get(key);
+  if (!sensor) throw Error('Unknown sensor recipe. Try "BME280 room monitor" or "HC-SR04 distance monitor". No layout was generated.');
+  return sensor;
 }
 
 export function verifyReplay(value) {
@@ -83,24 +89,37 @@ export function bme280Source({ compact = false, index, replay } = {}) {
   return lines.join('\n') + '\n';
 }
 
-export function generateStarter(query, options) {
-  resolveSensor(query);
-  return bme280Source(options);
+export function generateStarter(query, {tiny=false,snapshot,compact=false,index,replay} = {}) {
+  const sensor=resolveSensor(query);
+  if(sensor==='hc-sr04'){
+    if(index!==undefined||replay!==undefined)throw Error('Use a single HC-SR04 snapshot with --readings, never a BME280 replay series.');
+    return hcsr04Source({tiny,snapshot});
+  }
+  if(tiny)throw Error('The BME280 recipe needs the 240×240 or 480×360 preview; 128×64 supports the HC-SR04 recipe.');
+  if(snapshot!==undefined)throw Error('--readings is for the HC-SR04 recipe only.');
+  return bme280Source({compact,index,replay});
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     const { positionals, values } = parseArgs({allowPositionals:true,options:{
-      compact:{type:'boolean'}, 'sample-index':{type:'string'}, replay:{type:'string'}, help:{type:'boolean'},
+      compact:{type:'boolean'}, tiny:{type:'boolean'}, 'sample-index':{type:'string'}, replay:{type:'string'},
+      readings:{type:'string'}, help:{type:'boolean'},
     }});
     if (values.help) {
       console.log('Usage: node examples/first-run/recipe.mjs "BME280 room monitor" [--compact] [--sample-index 0] [--replay FILE]');
+      console.log('   or: node examples/first-run/recipe.mjs "HC-SR04 distance monitor" [--tiny] [--readings FILE|-]');
     } else {
       if (positionals.length !== 1) throw Error('Give one quoted sensor name, such as "BME280 room monitor".');
       const index = values['sample-index'] === undefined ? undefined :
         /^(0|[1-9]\d*)$/.test(values['sample-index']) ? Number(values['sample-index']) : NaN;
+      const sensor=resolveSensor(positionals[0]);
+      if(sensor!=='hc-sr04'&&values.readings!==undefined)throw Error('--readings is for the HC-SR04 recipe only.');
+      if(sensor==='hc-sr04'&&(index!==undefined||values.replay!==undefined))
+        throw Error('Use --readings for a single HC-SR04 snapshot.');
       const replay = values.replay ? readReplay(values.replay) : undefined;
-      process.stdout.write(generateStarter(positionals[0], { compact:values.compact, index, replay }));
+      const snapshot = values.readings === undefined ? undefined : await readDistanceInput(values.readings);
+      process.stdout.write(generateStarter(positionals[0], { compact:values.compact, tiny:values.tiny, index, replay, snapshot }));
     }
   } catch(e) {
     console.error(e.message);

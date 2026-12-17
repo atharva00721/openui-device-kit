@@ -1,0 +1,5 @@
+root = Stack([origin, distance, presence, policy], "column", "s", "HC-SR04 DISTANCE")
+origin = TextContent("SAMPLE REPLAY / NO SENSOR", "small")
+distance = Readout("DISTANCE", 42.6, " cm")
+presence = TextContent("NEAR OBJECT", "medium-heavy")
+policy = TextContent("AGE 125 ms / NEAR LIMIT 80 cm", "small")
