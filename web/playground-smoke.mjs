@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { panel, playDocument } from './core.mjs';
+import { panel, playDocument, streamDocument } from './core.mjs';
 import { examples, deskStages } from './examples.mjs';
 
 const device=await panel(readFileSync('site/panel.wasm'));
@@ -41,4 +41,34 @@ assert(await render(examples.sensors.source));
 assert.equal(device.state().level,-1);
 assert.equal(device.action(),null);
 assert.notEqual(pixels(),before);
-console.log('Desk state, authored Stack edits, validation/recovery, and alternate layout passed.');
+
+// Verify playground streamDocument: chunked stream, cut -> locked, retry, and error preserves last good frame.
+const shipIt = readFileSync('../examples/ship-it.oui', 'utf8');
+const judgeStream = readFileSync('../examples/renderer-judge/stream.oui', 'utf8');
+assert.equal(await streamDocument(device, shipIt, { pause: () => Promise.resolve(), onSource: () => device.tick(40, rgba) }), 'ready');
+assert.equal(device.state().ready, 1);
+let commandsSentOnError = 0;
+const spyDevice = { ...device, send(text) { commandsSentOnError++; return device.send(text); } };
+await assert.rejects(
+  streamDocument(spyDevice, 'root = Card([h])\nh = CardHeader("unterminated', { pause: () => Promise.resolve() }),
+  /Invalid|incomplete|Unterminated/i
+);
+assert.equal(commandsSentOnError, 0, 'Parser error must not send RESET/FAIL or clear the last good frame.');
+assert.equal(device.state().ready, 1, 'Parser error must not clear or lock the last good frame.');
+
+let cutNow;
+const cutPromise = new Promise(r => { cutNow = r; });
+let chunks = 0;
+const cutOutcome = await streamDocument(device, judgeStream, {
+  cut: cutPromise,
+  pause: () => Promise.resolve(),
+  onChunk: () => { if (++chunks === 6) cutNow(); },
+  onSource: () => device.tick(40, rgba),
+});
+assert.equal(cutOutcome, 'interrupted');
+assert.equal(device.state().failed, 1);
+assert.equal(device.state().ready, 0);
+assert.equal(await streamDocument(device, judgeStream, { retry: true, pause: () => Promise.resolve(), onSource: () => device.tick(40, rgba) }), 'ready');
+assert.equal(device.state().ready, 1);
+assert.equal(device.state().failed, 0);
+console.log('Desk state, authored Stack edits, validation/recovery, playground streaming, and alternate layout passed.');
