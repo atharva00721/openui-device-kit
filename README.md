@@ -70,6 +70,8 @@ On a clean stream, the official parser progressively supplies supported snapshot
 
 ## Embed, explore, and build on it
 
-- **[Install the C++ SDK](sdk/)** · **[Public API and frame contract](sdk/CONTRACT.md)** · **[Independent Pump Bench example](sdk/examples/sensor/)**. Your host supplies display, input, and ticks; link `Spectre::Panel`. The C++ library draws validated frames and does not require Node.js, the browser, or a model itself.
+- **[Install the C++ SDK](sdk/)** · **[Public API and frame contract](sdk/CONTRACT.md)**. Your host supplies display, input, and ticks; link `Spectre::Panel`. The C++ library draws validated frames and does not require Node.js, the browser, or a model itself.
 - **[Compose your own layout](COMPOSITION.md)** or pass a supported file to `npm start -- path/to/layout.oui`. The supported desktop live provider mode is opt-in: `npm start -- --live "Make a greenhouse humidity panel"` with explicitly configured `SPECTRE_BASE_URL`, `SPECTRE_MODEL`, and any required `SPECTRE_API_KEY`. It uses OpenAI-compatible text SSE, can make billable calls, and is not used by either demo. The integration check uses a mock provider.
-- **[Browser lab](https://spectre-panel.vercel.app/examples/recovery/)** · **[Device setup guide](https://spectre-panel.vercel.app/docs/)**. The hosted playground and earlier walkthrough may lag this source. Full-project examples, CI and sensor tools are separate from this renderer quickstart. A simulator or device preflight is not physical hardware verification.
+- **[Browser lab](https://spectre-panel.vercel.app/examples/recovery/)**. The hosted playground may lag this source.
+
+Experimental device tooling (sensor recipes, USB installer, headless ESP32-S3 firmware) lives in [LABS.md](LABS.md). It is not part of the renderer and has not been tested on a physical display.

@@ -1,6 +1,7 @@
 {
   "name": "spectre-panel",
   "version": "0.1.0",
+  "description": "Native LVGL 9.4 renderer for OpenUI Lang streams with local edit preservation across interrupted streams.",
   "license": "MIT",
   "type": "module",
   "bin": {
