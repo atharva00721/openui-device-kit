@@ -5,6 +5,7 @@ export const FRAME_BYTES=8192;
 const uint=/^(0|[1-9]\d*)$/;
 const identity=/^[A-Za-z0-9._:-]{1,64}$/;
 const maxReply=480;
+const transportError=(code,message)=>Object.assign(Error(message),{code});
 const known=new Set(['HELLO','OK','STATE','ERR']);
 const statePhase=new Set(['idle','receiving','ready','interrupted']);
 
@@ -33,17 +34,20 @@ export function stateReply(line) {
 
 export class UsbPanel {
   #transport; #pending=null; #part=''; #discard=false; #closed=false; #fault=null;
-  #onData; #onError; #onClose; #queue=Promise.resolve();
+  #onData; #onError; #onClose; #onAbort; #signal; #queue=Promise.resolve();
   #generation=null; #width=0; #height=0;
   #stats={commands:0,wireBytes:0,frameBytes:0,frames:0,acks:0,maxAckMs:0};
 
-  constructor(transport,{timeoutMs=1900}={}) {
+  constructor(transport,{timeoutMs=1900,signal}={}) {
     if(!Number.isSafeInteger(timeoutMs)||timeoutMs<20||timeoutMs>4000)throw Error('USB reply timeout must be 20–4000 ms');
     this.timeoutMs=timeoutMs;
     this.#transport=transport;
     this.#onData=b=>this.#read(b);
     this.#onError=e=>this.#break(e instanceof Error?e:Error('USB device error'));
-    this.#onClose=()=>this.#break(Error('USB device disconnected'));
+    this.#onClose=()=>this.#break(transportError('USB_DISCONNECTED','USB device disconnected'));
+    this.#signal=signal;
+    this.#onAbort=()=>this.#break(signal?.reason??transportError('ABORTED','USB request aborted'));
+    if(signal?.aborted)this.#onAbort();else signal?.addEventListener('abort',this.#onAbort,{once:true});
     transport.on('data',this.#onData);
     transport.on('error',this.#onError);
     transport.on('close',this.#onClose);
@@ -90,7 +94,7 @@ export class UsbPanel {
         }
       };
       const timer=setTimeout(()=>{
-        const error=Error('USB reply timed out: '+out.split('|')[0]);
+        const error=transportError('USB_TIMEOUT','USB reply timed out: '+out.split('|')[0]);
         this.#fault=error;
         finish(error);
       },this.timeoutMs);
@@ -117,7 +121,8 @@ export class UsbPanel {
   hello() {
     return this.#locked(()=>this.#send('HELLO',line=>{
       const f=line.split('|');
-      if(f.length!==6||f[0]!=='HELLO'||f[1]!=='SPECTRE'||f[2]!=='1'||!identity.test(f[5]))throw Error('Device did not identify as Spectre USB protocol 1');
+      if(f.length!==6||f[0]!=='HELLO'||f[1]!=='SPECTRE'||!uint.test(f[2])||!identity.test(f[5]))throw transportError('USB_HELLO','Device did not identify as a Spectre USB target. No fixture was sent.');
+      if(f[2]!=='1')throw transportError('USB_VERSION','Target reports Spectre USB protocol '+f[2]+'; this host supports 1. No fixture was sent.');
       this.#width=number(f[3],1,4096);this.#height=number(f[4],1,4096);
       return {protocol:1,width:this.#width,height:this.#height,build:f[5]};
     }));
@@ -178,5 +183,6 @@ export class UsbPanel {
     this.#transport.off('data',this.#onData);
     this.#transport.off('error',this.#onError);
     this.#transport.off('close',this.#onClose);
+    this.#signal?.removeEventListener('abort',this.#onAbort);
   }
 }

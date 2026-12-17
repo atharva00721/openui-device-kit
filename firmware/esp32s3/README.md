@@ -69,6 +69,7 @@ STATE and restart or retry instead of blindly replaying a lost final response.
 | `FAIL\|generation` | `OK\|FAIL\|generation` |
 | `PING\|generation` | `OK\|PING\|generation`; extends receiving timeout |
 | `STATE` | `STATE\|generation\|phase\|level\|applied\|commits\|touched\|paints\|heap-free\|heap-min` |
+| `METRICS` | `METRICS\|dma-free-bytes\|dma-largest-contiguous-bytes\|app-main-min-free-stack-bytes` |
 
 The checksum is eight lower-case CRC32 IEEE (zlib) hex digits over the **decoded**
 snapshot bytes. Chunks use strictly increasing decoded-byte offsets. Transport
@@ -80,6 +81,22 @@ not preserve edits. Stale tokens do not alter the active transfer. Tokens use a
 boot epoch and fit a JavaScript safe integer; never truncate to 32 bits.
 CRC detects corruption, not spoofing; do not expose this bench protocol over
 an untrusted connection.
+
+A raw command fragment also expires independently after 1.5 seconds of byte
+silence. A timed-out or oversized fragment is discarded through the next LF
+and is never replayed as a command. That delimiter may produce one
+`ERR|?|line-timeout` or `ERR|?|line-limit`; repeat the probe deliberately after
+the old line is drained. Incomplete USB output locks an open stream and the
+next output is separated by an LF to resynchronize the host. A partial suffix
+discarded after that output fault returns `ERR|?|line-resync`. No unfinished
+transfer or interrupted pointer gesture is applied automatically.
+
+`METRICS` is optional and reports current DMA-capable internal free space,
+the largest contiguous DMA-capable allocation, and the minimum remaining
+app-main stack since boot. All are in bytes. These are useful at boot, after
+driver setup and after stress; they do **not** imply a display is connected.
+Earlier images may return `ERR|?|unknown-command` for this command. `STATE`
+is unchanged.
 
 Optional `CONFIG_SPECTRE_BENCH_TOUCH=y` accepts
 `TOUCH|generation|x|y|0-or-1` and replies `OK|TOUCH|generation`. It is off by

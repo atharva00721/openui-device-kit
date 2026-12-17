@@ -1,4 +1,4 @@
-#include "serial_v1.hpp"
+#include "usb_ingress.hpp"
 #include "lvgl.h"
 #include <array>
 #include <cstdio>
@@ -78,9 +78,11 @@ int main(){
       x=a;y=b;pressed=down;if(down)panel.pointer_active(true);
       lv_indev_read(pointer);if(!down)panel.pointer_active(false);
     },
-    [](void*){pressed=false;lv_indev_reset(pointer,nullptr);panel.pointer_active(false);}
+    [](void*){pressed=false;lv_indev_reset(pointer,nullptr);lv_indev_read(pointer);panel.pointer_active(false);},
+    [](void*){return Metrics{123456,92345,3456};}
   };
   SerialV1 device(panel,hst,0x42);
+  CHECK(ack(device,"METRICS","METRICS|123456|92345|3456\n"));
   CHECK(ack(device,"HELLO\r","HELLO|SPECTRE|1|480|360|esp32s3-headless\n"));
   const auto a=start(device,"START|bench|fresh");
   CHECK(std::stoull(a)==(0x42ULL<<32)+1);
@@ -131,6 +133,57 @@ int main(){
   CHECK(ack(device,"PING|"+g,"OK|PING|"+g+"\n"));
   CHECK(ack(device,std::string(385,'a'),"ERR|?|line-limit\n"));
   CHECK(panel.state().phase==Phase::Interrupted);
+  struct Wire {
+    std::string sent;
+    bool short_write=false;
+  } wire;
+  UsbIngress ingress(device,[](void* data,std::string_view line){
+    auto& w=*static_cast<Wire*>(data);
+    if(w.short_write){w.sent.append(line.substr(0,3));w.short_write=false;return false;}
+    w.sent.append(line);return true;
+  },&wire);
+  auto feed=[&](std::string_view bytes){ingress.feed(bytes,++now);};
+  const auto k=start(device,"START|bench|fresh");
+  CHECK(push(device,frame(42,false),k)=="OK|END|"+k+"\n");
+  feed("HEL");CHECK(wire.sent.empty());
+  feed("LO\r\n");CHECK(wire.sent=="HELLO|SPECTRE|1|480|360|esp32s3-headless\n");
+  wire.sent.clear();
+  CHECK(ack(device,"FRAME|"+k+"|80|00000000","OK|FRAME|"+k+"\n"));
+  feed("DATA|"+k+"|0|6162");CHECK(wire.sent.empty());
+  now+=UsbIngress::line_timeout_ms;ingress.tick(now);
+  CHECK(panel.state().phase==Phase::Interrupted&&actions==1);
+  feed("HELLO\nHELLO\n");
+  CHECK(wire.sent=="ERR|?|line-timeout\nHELLO|SPECTRE|1|480|360|esp32s3-headless\n");
+
+  wire.sent.clear();
+  const auto l=start(device,"START|bench|retry");
+  feed(std::string(UsbIngress::line_timeout_ms,'X')+"HELLO\nHELLO\n");
+  CHECK(wire.sent=="ERR|?|line-limit\nHELLO|SPECTRE|1|480|360|esp32s3-headless\n");
+  CHECK(panel.state().phase==Phase::Interrupted&&actions==1);
+  CHECK(device.generation()==std::stoull(l));
+
+  wire.sent.clear();
+  const auto q=start(device,"START|bench|retry");
+  wire.short_write=true;
+  feed("FRAME|"+q+"|80|00000000\nSTA");
+  CHECK(wire.sent=="OK|"&&panel.state().phase==Phase::Interrupted&&actions==1);
+  feed("TE\nHELLO\n");
+  CHECK(wire.sent=="OK|\nERR|?|line-resync\nHELLO|SPECTRE|1|480|360|esp32s3-headless\n");
+  wire.sent.clear();
+
+  const auto u=start(device,"START|bench|retry");
+  CHECK(push(device,frame(40,true),u)=="OK|END|"+u+"\n");
+  s=panel.state();
+  auto link_click="TOUCH|"+u+"|"+std::to_string(s.geometry[3])+"|"+std::to_string(s.geometry[4]);
+  feed(link_click+"|1\n");CHECK(pressed&&actions==1);
+  feed(link_click+"|0");CHECK(pressed&&actions==1);
+  ingress.disconnected();CHECK(!pressed&&panel.state().phase==Phase::Ready&&actions==1);
+  wire.sent.clear();
+  feed("\nHELLO\n");
+  CHECK(wire.sent=="\nHELLO|SPECTRE|1|480|360|esp32s3-headless\n");
+  feed(link_click+"|1\n"+link_click+"|0\n");
+  CHECK(actions==2);
+  std::puts("PASS production USB ingress: split commands, idle quarantine, oversized line, short TX and canceled pointer on disconnect.");
   panel.detach();lv_indev_delete(pointer);lv_display_delete(display);
   std::puts("PASS real LVGL USB-protocol host: bounded frames, idle timeout, CRC rejection, stale token, cancel, same-ID retry and gated Apply.");
 }

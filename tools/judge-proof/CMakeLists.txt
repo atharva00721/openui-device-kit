@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.18)
+project(SpectreJudgeProof LANGUAGES CXX)
+find_package(Spectre 0.1.0 EXACT CONFIG REQUIRED)
+add_executable(spectre-proof-host native.cpp)
+target_link_libraries(spectre-proof-host PRIVATE Spectre::Panel lvgl::lvgl)

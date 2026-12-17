@@ -15,12 +15,14 @@ npm test --prefix tools/spectre-usb
 The tests use a fake serial peer, not a physical board. For an end-to-end desktop check using the firmware's actual serial parser and real LVGL, install the desktop build dependencies, run `make deps`, then run `bash tools/spectre-usb/check-native.sh`. That check also never opens a serial port. For a real run, build and flash the [matching headless firmware](../../firmware/esp32s3/) using its setup guide, close any monitor sharing the device, then connect the ESP32-S3 board's **native USB** port with a data cable. Which connector is native USB varies by board. No external screen or touch wiring is needed for this verification.
 
 ```sh
-npm run demo --prefix tools/spectre-usb -- --list
+npm run demo --prefix tools/spectre-usb -- --diagnose
 # Replace the example path with the exact port listed for the connected board.
 PORT=/dev/cu.usbmodem123
 npm run demo --prefix tools/spectre-usb -- --port "$PORT" --probe
 npm run demo --prefix tools/spectre-usb -- --port "$PORT"
 ```
+
+`--diagnose` lists supported candidates and a next step. `--list` still prints just the JSON array of paths. Neither opens a serial port, and the host never chooses one automatically. An explicitly selected port must still appear in the current list before it can be opened. To check just that same port again after a transient disconnect, append `--probe-attempts 3` to `--probe`. The default is one attempt; retries send only HELLO and STATE. Wrong firmware/version, permissions, a busy port, or an unconfirmed open/close stop rather than retriggering an open. USB enumeration, opens, replies and closes have deadlines. Ctrl-C cancels without resuming or replaying anything. The port is closed on exit where the driver allows it.
 
 A successful probe prints protocol 1, target identity and framebuffer dimensions. The keyless recovery fixture compares a complete baseline with an incomplete preview, explicitly interrupts that generation, verifies zero commits, and retries with a 15% default. If the board's firmware was explicitly built with the optional **bench pointer injection** enabled, add `--bench-touch` to verify that 70% survives the proposed 15% and one deliberate Apply produces one local commit. Without that opt-in flag, remapping an untouched slider to 15% is expected. Bench injection is not a claim about physical touch.
 

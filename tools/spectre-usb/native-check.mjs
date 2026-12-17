@@ -2,10 +2,37 @@ import { spawn } from 'node:child_process';
 import { EventEmitter, once } from 'node:events';
 import assert from 'node:assert/strict';
 import { UsbPanel } from './protocol.mjs';
+import { probe } from './operations.mjs';
 import { recovery,publicCi } from './scenarios.mjs';
 
 const executable=process.argv[2];
 if(!executable)throw Error('Expected the built native USB peer path.');
+// Replace the OS serial binding with a pipe while keeping the real C++ receiver.
+class PipePort extends EventEmitter {
+  static opened=0;
+  static list(){return [{path:'/dev/ttyACM255'}];}
+  open(callback){
+    PipePort.opened++;
+    const child=this.child=spawn(executable,[],{stdio:['pipe','pipe','inherit']});
+    child.once('spawn',()=>{this.isOpen=true;callback();});
+    child.stdout.on('data',data=>this.emit('data',data));
+    child.once('error',callback);
+    child.once('exit',()=>{this.isOpen=false;this.emit('close');});
+    child.stdin.on('error',error=>{if(this.listenerCount('error'))this.emit('error',error);});
+  }
+  write(line,done){this.child.stdin.write(line,done);}
+  close(callback){
+    this.child.once('exit',(code)=>callback(code===0?undefined:Error('Native probe receiver exited '+code)));
+    this.child.stdin.end();
+  }
+}
+const verified=await probe(PipePort,{path:'/dev/ttyACM255',platform:'linux',attempts:2});
+assert.equal(PipePort.opened,1);
+assert.equal(verified.attempts,1);
+assert.equal(verified.state.phase,'idle');
+assert.equal(verified.transport.commands,2);
+console.log(JSON.stringify({peer:'native firmware protocol + real LVGL, no physical serial port',probe:verified}));
+
 async function run(touch,body){
   const sub=spawn(executable,touch?['bench-touch']:[],{stdio:['pipe','pipe','inherit']});
   const exit=once(sub,'exit');
