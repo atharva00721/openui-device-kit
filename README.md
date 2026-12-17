@@ -8,17 +8,43 @@ action events. It does not require Desk, Node.js, the browser, or a model.
 **[Install and embed the SDK](sdk/)** · **[Public API and V1 wire format](sdk/CONTRACT.md)** ·
 **[Independent pump sensor example](sdk/examples/sensor/)**
 
-## Spectre Desk example
+## Spectre Desk: Needs me
 
-**Edit a control while its UI streams in. Break the stream. Keep the edit, not the action.**
+**Needs me** is a downstream example powered by the same SDK in WebAssembly.
+It shows what needs a decision, what is blocked on CI, and what finished. Each
+fresh item opens its exact source context. Duplicate events are ignored, and
+stale items move out of the actionable queue.
 
-Spectre Panel renders OpenUI Lang as real LVGL 9.4 widgets in a C++ process.
-The desktop browser shows the 480×360 framebuffer, relays pointer input and
-lets you inspect the incoming source. Apply only updates a local simulator.
+To try this branch locally, use Node.js 22+, npm, Git, GNU Make, Python 3 with
+pip, and curl. From the repository root:
 
-[Try it in your browser](https://spectre-panel.vercel.app/) · [Watch the 58-second demo](https://spectre-panel.vercel.app/demo.mp4) · [Rebuild the WebAssembly version](web/)
+```sh
+make deps
+bash web/build.sh
+python3 -m http.server -b 127.0.0.1 -d web/site 4174
+```
 
-The WebAssembly playground includes a **Spectre Desk** simulated CI run, editable starter documents, and the keyless interrupted-stream drill. [See the supported composition syntax](COMPOSITION.md). It does not call a model, query a GitHub account, or control physical hardware.
+Open **[http://127.0.0.1:4174/attention/](http://127.0.0.1:4174/attention/)**.
+The browser uses a synthetic feed. It does not connect to a GitHub account,
+poll a repository, approve decisions, or rerun workflows. **Test the sample
+feed** demonstrates duplicate, stale, and refreshed events. The
+[local display lab](http://127.0.0.1:4174/) still includes the editable OpenUI
+playground and interrupted-stream drill.
+
+For real **public** GitHub Actions data, run the optional local read-only CLI
+from the repository root:
+
+```sh
+node web/attention/github-cli.mjs lvgl/lvgl
+```
+
+It makes one unauthenticated GET and prints the same queue lanes and canonical
+run links. It does not populate the browser demo. See the
+[Needs me guide](web/ATTENTION.md) for details.
+
+The [existing production demo](https://spectre-panel.vercel.app/) and
+[58-second recovery recording](https://spectre-panel.vercel.app/demo.mp4)
+show earlier versions of the display lab, not this branch's Needs me example.
 
 ## Try the failure drill (no key)
 
