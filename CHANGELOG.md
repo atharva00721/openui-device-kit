@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **Static read-only components (`renderer.mjs`, `sdk/src/panel.cpp`)**: Added `Divider()`, `Badge(label, tone?)` (`neutral`, `success`, `warning`, `danger`; max 32-byte label), and `Progress(label, value, max?)` (read-only `lv_bar`, default `max` 100, clamped `0..max`) with V1 frame records `DIVIDER`, `BADGE`, and `PROGRESS`, bounds checks, tests, and `examples/components.oui`.
+- **Bounded inline `Image` component (`renderer.mjs`, `sdk/src/panel.cpp`, `lv_conf.h`)**: Added read-only `Image(alt, src, width?, height?)` accepting only inline `data:image/png;base64,...` URIs (max 3000 decoded PNG bytes / 4000 base64 bytes to fit inside the 4096-byte bridge record limit and unchanged 8192-byte V1 frame limit; max 240×240 px; `alt` 1–64 bytes), V1 `IMAGE|alt|w|h|<base64>` record, LVGL LodePNG decoding into panel-owned buffers with `alt` label fallback on decode failure, `examples/image.oui`, and JS/C++ tests.
 
 ## 0.1.0
 

@@ -148,3 +148,107 @@ test('streaming partial frames with Divider, Badge, and Progress never crash',()
   assert.match(parsePanel(panelDoc,true),/DIVIDER\nBADGE\|Live\|success\nPROGRESS\|Sync\|64\|100\nEND\|1\n$/);
 });
 test('invalid argument errors name the component and field',()=>assert.throws(()=>decoder()('root = Card([Badge("x", "purple")])',true),/Badge field "\/tone" expects one of/));
+
+function makeTestPngHeader(w,h,extraBytes=0){
+  const buf=Buffer.alloc(33+extraBytes);
+  Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a]).copy(buf,0);
+  buf.writeUInt32BE(13,8);
+  buf.write('IHDR',12,'ascii');
+  buf.writeUInt32BE(w,16);
+  buf.writeUInt32BE(h,20);
+  buf[24]=8;buf[25]=6;
+  return 'data:image/png;base64,'+buf.toString('base64');
+}
+
+const samplePngUri='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAANklEQVR4nGOofXX8PyWYAUTIaJjDsYlbJApGlkOXH0QGEKsBXX44GTDwsTDwBgx8LFBsACUYAG84AcNwyhc7AAAAAElFTkSuQmCC';
+
+test('Image emits valid frames in Card, Stack, and Panel with intrinsic and explicit dims',()=>{
+  const card=decoder()([
+    'root = Card([h, img1, img2])',
+    'h = CardHeader("Icons")',
+    `img1 = Image("Intrinsic", "${samplePngUri}")`,
+    `img2 = Image("Scaled", "${samplePngUri}", 48, 32)`
+  ].join('\n'),true);
+  const b64=samplePngUri.slice('data:image/png;base64,'.length);
+  assert.match(card,new RegExp(`IMAGE\\|Intrinsic\\|16\\|16\\|${b64.replace(/[+/=]/g,'\\$&')}\\nIMAGE\\|Scaled\\|48\\|32\\|${b64.replace(/[+/=]/g,'\\$&')}\\nCLOSE\\nCLOSE\\nEND\\|1\\n$`));
+
+  const stack=decoder()(`root = Stack([Card([Image("Badge", "${samplePngUri}")])])`,true);
+  assert.match(stack,/GROUP\|Card\|column\|8\|\nIMAGE\|Badge\|16\|16\|/);
+
+  const panel=decoder()(`root = Panel("Icon panel", [Image("Badge", "${samplePngUri}", 32, 32)])`,true);
+  assert.match(panel,/^BEGIN\|Icon panel\nIMAGE\|Badge\|32\|32\|/);
+});
+
+test('Image rejects non-data src, bad signature, oversize payload, bad dims, and bad alt',()=>{
+  for(const badSrc of [
+    'https://example.com/a.png',
+    'http://example.com/a.png',
+    '/etc/passwd',
+    'file:///tmp/a.png',
+    'data:image/jpeg;base64,AAAA'
+  ]){
+    assert.throws(
+      ()=>decoder()(`root = Card([Image("x", "${badSrc}")])`,true),
+      /Image.*src/i,
+      `Expected Image/src error for ${badSrc}`
+    );
+  }
+  const badSig='data:image/png;base64,'+Buffer.alloc(40,0x41).toString('base64');
+  assert.throws(()=>decoder()(`root = Card([Image("Bad sig", "${badSig}")])`,true),/PNG signature/);
+
+  const oversizePng=makeTestPngHeader(16,16,3000); // 3033 bytes > 3000 byte cap
+  assert.throws(()=>decoder()(`root = Card([Image("Too big", "${oversizePng}")])`,true),/exceeds|3000/);
+
+  const widePng=makeTestPngHeader(241,16);
+  assert.throws(()=>decoder()(`root = Card([Image("Too wide", "${widePng}")])`,true),/240x240/);
+  const tallPng=makeTestPngHeader(16,241);
+  assert.throws(()=>decoder()(`root = Card([Image("Too tall", "${tallPng}")])`,true),/240x240/);
+
+  assert.throws(()=>decoder()(`root = Card([Image("Bad w", "${samplePngUri}", 241, 16)])`,true),/1 and 240/);
+  assert.throws(()=>decoder()(`root = Card([Image("Zero h", "${samplePngUri}", 16, 0)])`,true),/1 and 240/);
+  assert.throws(()=>decoder()(`root = Card([Image("Float w", "${samplePngUri}", 16.5, 16)])`,true),/integers/);
+
+  assert.throws(()=>decoder()(`root = Card([Image("", "${samplePngUri}")])`,true),/alt/);
+  assert.throws(()=>decoder()(`root = Card([Image("${'a'.repeat(65)}", "${samplePngUri}")])`,true),/alt/);
+  assert.throws(()=>decoder()(`root = Card([Image("Bad|alt", "${samplePngUri}")])`,true),/alt/);
+
+  // Multiple valid images exceeding the 8192-byte global frame limit must throw.
+  const bigPng=makeTestPngHeader(16,16,2800); // 2833 bytes -> ~3780 b64 bytes
+  assert.throws(()=>decoder()([
+    'root = Card([a, b, c])',
+    `a = Image("A", "${bigPng}")`,
+    `b = Image("B", "${bigPng}")`,
+    `c = Image("C", "${bigPng}")`
+  ].join('\n'),true),/8192/);
+});
+
+test('streaming partial Image lines never render partial data or crash',()=>{
+  const doc=readFileSync(new URL('./examples/image.oui',import.meta.url),'utf8');
+  const imgLineEnd=doc.indexOf('\n',doc.indexOf('img = Image('));
+  const parse=decoder();
+  let sawImageBeforeComplete=false;
+  let sawImageAfterComplete=false;
+  for(let i=1;i<doc.length;i++){
+    const out=parse(doc.slice(0,i),false);
+    if(out!==null){
+      assert.match(out,/END\|0\n$/);
+      if(out.includes('IMAGE|')){
+        if(i<imgLineEnd)sawImageBeforeComplete=true;
+        else sawImageAfterComplete=true;
+      }
+    }
+  }
+  assert.equal(sawImageBeforeComplete,false,'Partial Image line must not emit IMAGE record');
+  assert.equal(sawImageAfterComplete,true,'Complete Image line should appear during streaming');
+  const final=parse(doc,true);
+  assert.match(final,/IMAGE\|Status badge\|64\|64\|/);
+  assert.match(final,/END\|1\n$/);
+
+  const panelDoc=`root = Panel("Img", [i])\ni = Image("Badge", "${samplePngUri}", 32, 32)\n`;
+  const parsePanel=decoder();
+  for(let i=1;i<panelDoc.length;i++){
+    const out=parsePanel(panelDoc.slice(0,i),false);
+    if(out!==null)assert.match(out,/END\|0\n$/);
+  }
+  assert.match(parsePanel(panelDoc,true),/IMAGE\|Badge\|32\|32\|/);
+});

@@ -52,6 +52,7 @@ To embed the C++17 LVGL renderer (`spectre_panel` / `Spectre::Panel`) directly i
 | `Divider` | Native thin horizontal rule inside the current group or panel. |
 | `Badge` | Small read-only pill label (`neutral`, `success`, `warning`, or `danger`; label max 32 bytes). |
 | `Progress` | Read-only labeled LVGL bar (`lv_bar`) clamped to `0..max` (default `max` 100); no input. |
+| `Image` | Bounded inline PNG (`data:image/png;base64,...` only; no URLs or files), max 3000 decoded bytes (4000 base64 bytes) and 240×240 px; decoded via LVGL LodePNG into panel-owned memory with `alt` label fallback on decode failure. |
 | `Level`, `Buttons`, `Button`, `Apply` | One native slider and a single local Apply action per document. A canonical button with no action is visibly disabled. Only the supported local `@ApplyLevel()` action can commit. |
 
 This is a **bounded OpenUI subset**, not a general renderer for all stock components. It does not support arbitrary forms, reactive state, queries, mutations, external tool actions, or full styling. The demo uses one 480 × 360 software display with printable ASCII; no connected screen, sensor, physical ESP32 execution, or on-device latency is claimed.

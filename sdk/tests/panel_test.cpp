@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <string>
 using namespace spectre;
 
@@ -25,6 +26,24 @@ static std::string frame(int value,bool final,std::string_view id="pressure"){
     std::to_string(value)+"\nAPPLY|Save local calibration\nEND|"+(final?"1\n":"0\n");
 }
 struct Watch { int count=0,value=-1; Generation token=0; std::string id,doc,action; };
+
+static int count_widgets(lv_obj_t* root,const lv_obj_class_t* cls){
+  if(!root)return 0;
+  int total=lv_obj_check_type(root,cls)?1:0;
+  const uint32_t n=lv_obj_get_child_count(root);
+  for(uint32_t i=0;i<n;i++)total+=count_widgets(lv_obj_get_child(root,i),cls);
+  return total;
+}
+static bool has_label_text(lv_obj_t* root,const char* expected){
+  if(!root)return false;
+  if(lv_obj_check_type(root,&lv_label_class)){
+    const char* txt=lv_label_get_text(root);
+    if(txt&&std::strcmp(txt,expected)==0)return true;
+  }
+  const uint32_t n=lv_obj_get_child_count(root);
+  for(uint32_t i=0;i<n;i++)if(has_label_text(lv_obj_get_child(root,i),expected))return true;
+  return false;
+}
 
 int main(){
   REQUIRE(version_major==0&&version_minor==1&&wire_version==1);
@@ -90,6 +109,7 @@ int main(){
   REQUIRE(panel.state().level==36&&!panel.state().touched);
   REQUIRE(w.count==1);
 
+  const std::string oversized_img_frame="BEGIN|a\nIMAGE|Icon|16|16|"+std::string(4004,'A')+"\nEND|1";
   const struct { const char* name; FrameV1 frame; Error code; } bad[]={
     {"truncated",{"BEGIN|test\nLEVEL|x|Level|10"},Error::InvalidFrame},
     {"extra",{"BEGIN|a\nREADOUT|X|10|\nEND|1\nTEXT|x|0"},Error::InvalidFrame},
@@ -105,6 +125,11 @@ int main(){
     {"progress negative max",{"BEGIN|a\nPROGRESS|Build|50|-10\nEND|1"},Error::InvalidFrame},
     {"progress value over max",{"BEGIN|a\nPROGRESS|Build|101|100\nEND|1"},Error::InvalidFrame},
     {"progress nan value",{"BEGIN|a\nPROGRESS|Build|nan|100\nEND|1"},Error::InvalidFrame},
+    {"image missing fields",{"BEGIN|a\nIMAGE|Icon|16\nEND|1"},Error::InvalidFrame},
+    {"image dim over 240",{"BEGIN|a\nIMAGE|Icon|241|16|AAAA\nEND|1"},Error::InvalidFrame},
+    {"image dim zero",{"BEGIN|a\nIMAGE|Icon|0|16|AAAA\nEND|1"},Error::InvalidFrame},
+    {"image bad base64",{"BEGIN|a\nIMAGE|Icon|16|16|not*b64!\nEND|1"},Error::InvalidFrame},
+    {"image payload over 4000",{oversized_img_frame},Error::Limit},
   };
   for(const auto& case_:bad){
     REQUIRE(panel.begin("invalid",Start::Fresh,c));
@@ -132,6 +157,43 @@ int main(){
   Generation prev_gen=c;
   REQUIRE(panel.replace_read_only("components-bad",{"BEGIN|Bad\nPROGRESS|X|10|0\nEND|1\n"},c).code==Error::InvalidFrame);
   REQUIRE(c==prev_gen && panel.state().phase==Phase::Ready);
+
+  // Valid IMAGE line in composed and flat frames, decode failure fallback, and oversized/malformed preservation.
+  const std::string sample_png_b64=
+    "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAANklEQVR4nGOofXX8PyWYAUTIaJjDsYlbJApGlkOXH0QGEKsBXX44GTDwsTDwBgx8LFBsACUYAG84AcNwyhc7AAAAAElFTkSuQmCC";
+  const std::string image_composed=
+    "BEGIN|Image Card\nCOMPOSE\nGROUP|Stack|column|8|\nGROUP|Card|column|8|outline\n"
+    "IMAGE|Status badge|32|32|"+sample_png_b64+"\nCLOSE\nCLOSE\nEND|1\n";
+  REQUIRE(panel.replace_read_only("image-composed",{image_composed},c));
+  REQUIRE(panel.state().phase==Phase::Ready);
+  lv_refr_now(display);
+  REQUIRE(count_widgets(parent,&lv_image_class)==1);
+
+  const std::string image_flat=
+    "BEGIN|Flat Image\nIMAGE|Flat icon|16|16|"+sample_png_b64+"\nEND|1\n";
+  REQUIRE(panel.replace_read_only("image-flat",{image_flat},c));
+  REQUIRE(panel.state().phase==Phase::Ready);
+  lv_refr_now(display);
+  REQUIRE(count_widgets(parent,&lv_image_class)==1);
+
+  // Malformed or oversized IMAGE replace leaves previous Ready tree and lv_image untouched.
+  prev_gen=c;
+  auto bad_img=panel.replace_read_only("image-bad",{"BEGIN|Bad\nIMAGE|Icon|16|16|bad!\nEND|1\n"},c);
+  REQUIRE(bad_img.code==Error::InvalidFrame && bad_img.line==2);
+  REQUIRE(c==prev_gen && panel.state().phase==Phase::Ready && count_widgets(parent,&lv_image_class)==1);
+  auto big_img=panel.replace_read_only("image-big",{"BEGIN|Big\nIMAGE|Icon|16|16|"+std::string(4004,'A')+"\nEND|1\n"},c);
+  REQUIRE(big_img.code==Error::Limit && big_img.line==2);
+  REQUIRE(c==prev_gen && panel.state().phase==Phase::Ready && count_widgets(parent,&lv_image_class)==1);
+
+  // Decode failure (valid base64, not a valid PNG) falls back to alt text label without crashing.
+  const std::string corrupt_b64="bm90LWEtcG5nLWZpbGUtYXQtYWxs"; // "not-a-png-file-at-all"
+  const std::string image_fallback=
+    "BEGIN|Fallback\nCOMPOSE\nGROUP|Stack|column|8|\nIMAGE|Fallback alt text|32|32|"+corrupt_b64+"\nCLOSE\nEND|1\n";
+  REQUIRE(panel.replace_read_only("image-fallback",{image_fallback},c));
+  REQUIRE(panel.state().phase==Phase::Ready);
+  lv_refr_now(display);
+  REQUIRE(count_widgets(parent,&lv_image_class)==0);
+  REQUIRE(has_label_text(parent,"Fallback alt text"));
   REQUIRE(panel.begin("oversized",Start::Fresh,c));
   REQUIRE(panel.submit(c,{std::string(max_frame_bytes+1,'a')}).code==Error::Limit);
   REQUIRE(panel.begin("bounded",Start::Fresh,c));

@@ -1,11 +1,17 @@
 #include <spectre/panel.hpp>
 #include "lvgl.h"
+#include "src/misc/cache/instance/lv_image_cache.h"
+#if LV_USE_LODEPNG
+extern "C" unsigned lodepng_decode32(unsigned char** out, unsigned* w, unsigned* h,
+                                     const unsigned char* in, std::size_t insize);
+#endif
 #include <algorithm>
 #include <cerrno>
 #include <cmath>
 #include <cstdlib>
 #include <limits>
 #include <map>
+#include <memory>
 #include <new>
 #include <string>
 #include <utility>
@@ -15,6 +21,10 @@ namespace spectre {
 namespace {
 using Row=std::vector<std::string>;
 constexpr int W=width,H=height;
+constexpr std::size_t max_image_png_bytes=3000;
+constexpr std::size_t max_image_b64_bytes=4000;
+constexpr std::size_t max_image_record_bytes=4080;
+constexpr unsigned max_image_dim=240;
 const lv_font_t* large_font() noexcept{
 #if LV_FONT_MONTSERRAT_28
   return &lv_font_montserrat_28;
@@ -44,6 +54,69 @@ bool integer(const std::string& s,unsigned max){
   unsigned n=0;
   for(char c:s){if(c<'0'||c>'9')return false;n=n*10+unsigned(c-'0');}
   return n<=max;
+}
+bool integer_range(const std::string& s,unsigned min,unsigned max,unsigned& out){
+  if(s.empty()||s.size()>3)return false;
+  unsigned n=0;
+  for(char c:s){if(c<'0'||c>'9')return false;n=n*10+unsigned(c-'0');}
+  if(n<min||n>max)return false;
+  out=n;
+  return true;
+}
+int b64_val(unsigned char c) noexcept{
+  if(c>='A'&&c<='Z')return c-'A';
+  if(c>='a'&&c<='z')return c-'a'+26;
+  if(c>='0'&&c<='9')return c-'0'+52;
+  if(c=='+')return 62;
+  if(c=='/')return 63;
+  return -1;
+}
+bool decode_base64(std::string_view b64,std::vector<std::uint8_t>* out,std::size_t& decoded_size){
+  if(b64.empty()||b64.size()>max_image_b64_bytes||(b64.size()%4)!=0)return false;
+  std::size_t pad=0;
+  if(b64.size()>=2&&b64[b64.size()-1]=='='&&b64[b64.size()-2]=='=')pad=2;
+  else if(b64[b64.size()-1]=='=')pad=1;
+  const std::size_t out_len=(b64.size()/4)*3-pad;
+  if(out_len==0)return false;
+  if(out){out->clear();out->reserve(out_len);}
+  for(std::size_t i=0;i<b64.size();i+=4){
+    const bool last=(i+4==b64.size());
+    const unsigned char c0=static_cast<unsigned char>(b64[i]);
+    const unsigned char c1=static_cast<unsigned char>(b64[i+1]);
+    const unsigned char c2=static_cast<unsigned char>(b64[i+2]);
+    const unsigned char c3=static_cast<unsigned char>(b64[i+3]);
+    const int v0=b64_val(c0),v1=b64_val(c1);
+    const int v2=(last&&pad==2)?0:b64_val(c2);
+    const int v3=(last&&pad>=1)?0:b64_val(c3);
+    if(v0<0||v1<0||v2<0||v3<0)return false;
+    if(!last&&(c2=='='||c3=='='))return false;
+    if(last&&pad==2&&(c2!='='||c3!='='||(v1&0x0f)!=0))return false;
+    if(last&&pad==1&&(c3!='='||(v2&0x03)!=0))return false;
+    if(out){
+      const std::uint32_t n=(static_cast<std::uint32_t>(v0)<<18)|
+        (static_cast<std::uint32_t>(v1)<<12)|(static_cast<std::uint32_t>(v2)<<6)|
+        static_cast<std::uint32_t>(v3);
+      out->push_back(static_cast<std::uint8_t>((n>>16)&0xff));
+      if(out->size()<out_len)out->push_back(static_cast<std::uint8_t>((n>>8)&0xff));
+      if(out->size()<out_len)out->push_back(static_cast<std::uint8_t>(n&0xff));
+    }
+  }
+  decoded_size=out_len;
+  return true;
+}
+bool check_png_header(const std::vector<std::uint8_t>& png,unsigned& out_w,unsigned& out_h) noexcept{
+  static constexpr std::uint8_t sig[8]={0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a};
+  if(png.size()<33)return false;
+  for(int i=0;i<8;i++)if(png[i]!=sig[i])return false;
+  auto be32=[&png](std::size_t off)->std::uint32_t{
+    return (static_cast<std::uint32_t>(png[off])<<24)|(static_cast<std::uint32_t>(png[off+1])<<16)|
+      (static_cast<std::uint32_t>(png[off+2])<<8)|static_cast<std::uint32_t>(png[off+3]);
+  };
+  if(be32(8)!=13||png[12]!=0x49||png[13]!=0x48||png[14]!=0x44||png[15]!=0x52)return false;
+  const std::uint32_t iw=be32(16),ih=be32(20);
+  if(iw<1||iw>max_image_dim||ih<1||ih>max_image_dim)return false;
+  out_w=iw;out_h=ih;
+  return true;
 }
 bool decimal_value(const std::string& s,double& out){
   if(s.empty()||s.size()>32)return false;
@@ -90,9 +163,18 @@ Result parse(FrameV1 frame, CheckedFrame& out){
     auto fail=[num](const char* why, Error code=Error::InvalidFrame){return Result{code,why,num};};
     if(num>max_records)return fail("Too many records",Error::Limit);
     if(line.empty()||!ascii(line))return fail("Record must contain printable ASCII");
-    if(line.size()>220)return fail("Record exceeds 220 bytes",Error::Limit);
+    const bool is_image=line.size()>=6&&line.substr(0,6)=="IMAGE|";
+    if(is_image){
+      if(line.size()>max_image_record_bytes)return fail("IMAGE record exceeds 4080 bytes",Error::Limit);
+    }else if(line.size()>220){
+      return fail("Record exceeds 220 bytes",Error::Limit);
+    }
     Row f=split(line);
-    for(const auto& v:f)if(v.size()>max_identity_bytes)return fail("Field exceeds 64 bytes",Error::Limit);
+    for(std::size_t idx=0;idx<f.size();++idx){
+      const std::size_t field_limit=(is_image&&idx==4)?max_image_b64_bytes:max_identity_bytes;
+      if(f[idx].size()>field_limit)
+        return fail(is_image&&idx==4?"IMAGE payload exceeds 4000 bytes":"Field exceeds 64 bytes",Error::Limit);
+    }
     if(num==1){
       if(f.size()!=2||f[0]!="BEGIN")return fail("Expected BEGIN|title");
       out.banner=std::move(f[1]);continue;
@@ -160,6 +242,15 @@ Result parse(FrameV1 frame, CheckedFrame& out){
           val<0.0||max_val<=0.0||val>max_val)
           return fail("PROGRESS needs a label, finite value 0..max, and positive max");
         y+=48;
+      }else if(f[0]=="IMAGE"){
+        unsigned iw=0,ih=0;
+        std::size_t decoded_size=0;
+        if(f.size()!=5||!integer_range(f[2],1,max_image_dim,iw)||!integer_range(f[3],1,max_image_dim,ih)||
+          !decode_base64(f[4],nullptr,decoded_size))
+          return fail("IMAGE needs alt (1-64 bytes), width/height (1-240), and valid base64 PNG");
+        if(decoded_size>max_image_png_bytes)
+          return fail("IMAGE decoded payload exceeds 3000 bytes",Error::Limit);
+        y+=static_cast<int>(ih)+8;
       }else return fail("Unknown widget record");
     }
     if(!composed&&y>H)return fail("Panel height exceeds 360 pixels",Error::Limit);
@@ -225,6 +316,73 @@ struct Panel::Impl {
   lv_obj_t *control=nullptr,*level_label=nullptr,*status=nullptr,*apply_control=nullptr;
   int applied=-1;
   std::uint32_t commits=0;
+  struct OwnedImage {
+    std::vector<std::uint8_t> pixels;
+    lv_image_dsc_t dsc{};
+  };
+  std::vector<std::unique_ptr<OwnedImage>> images;
+  void clear_images() noexcept{
+    for(auto& img:images)lv_image_cache_drop(&img->dsc);
+    images.clear();
+  }
+  OwnedImage* decode_image(const std::string& b64){
+#if LV_USE_LODEPNG
+    std::vector<std::uint8_t> png;
+    std::size_t decoded_size=0;
+    if(!decode_base64(b64,&png,decoded_size)||decoded_size>max_image_png_bytes)return nullptr;
+    unsigned iw=0,ih=0;
+    if(!check_png_header(png,iw,ih))return nullptr;
+    unsigned pw=0,ph=0;
+    lv_draw_buf_t* decoded=nullptr;
+    const unsigned err=lodepng_decode32(reinterpret_cast<unsigned char**>(&decoded),&pw,&ph,png.data(),png.size());
+    if(err||!decoded||!decoded->data||!decoded->data_size||pw!=iw||ph!=ih){
+      if(decoded)lv_draw_buf_destroy(decoded);
+      return nullptr;
+    }
+    std::unique_ptr<OwnedImage> owned(new(std::nothrow) OwnedImage());
+    if(!owned){lv_draw_buf_destroy(decoded);return nullptr;}
+    owned->pixels.assign(decoded->data,decoded->data+decoded->data_size);
+    const std::size_t px_count=static_cast<std::size_t>(pw)*static_cast<std::size_t>(ph);
+    if(owned->pixels.size()>=px_count*4){
+      auto* argb=reinterpret_cast<lv_color32_t*>(owned->pixels.data());
+      for(std::size_t i=0;i<px_count;i++){
+        const std::uint8_t b=argb[i].blue;
+        argb[i].blue=argb[i].red;
+        argb[i].red=b;
+      }
+    }
+    owned->dsc.header=decoded->header;
+    owned->dsc.data=owned->pixels.data();
+    owned->dsc.data_size=static_cast<std::uint32_t>(owned->pixels.size());
+    lv_draw_buf_destroy(decoded);
+    auto* ptr=owned.get();
+    images.push_back(std::move(owned));
+    return ptr;
+#else
+    (void)b64;
+    return nullptr;
+#endif
+  }
+  void build_image(lv_obj_t* parent,const Row& f,int max_w,int x,int y,bool positioned){
+    const int w=std::clamp(std::atoi(f[2].c_str()),1,static_cast<int>(max_image_dim));
+    const int h=std::clamp(std::atoi(f[3].c_str()),1,static_cast<int>(max_image_dim));
+    if(OwnedImage* owned=decode_image(f[4])){
+      auto* img=lv_image_create(parent);
+      lv_obj_remove_flag(img,LV_OBJ_FLAG_CLICKABLE);
+      if(positioned)lv_obj_set_pos(img,x,y);
+      lv_image_set_src(img,&owned->dsc);
+      lv_obj_set_size(img,w,h);
+      if(static_cast<std::uint32_t>(w)!=owned->dsc.header.w||
+        static_cast<std::uint32_t>(h)!=owned->dsc.header.h){
+        lv_image_set_inner_align(img,LV_IMAGE_ALIGN_STRETCH);
+      }
+      return;
+    }
+    auto* fb=label(parent,f[1],positioned?x:0,positioned?y:0,theme.muted);
+    lv_label_set_long_mode(fb,LV_LABEL_LONG_DOT);
+    if(positioned)lv_obj_set_width(fb,max_w);
+    else lv_obj_set_style_max_width(fb,lv_pct(100),0);
+  }
   void replace(bool enable){
     if(press){pending_render=true;pending_ready=enable;ready=false;}
     else {ready=enable;render();}
@@ -276,6 +434,7 @@ void plot(lv_obj_t* chart,const Row& f) const {
 }
 static void on_surface_delete(lv_event_t* e) noexcept{
   auto& self=*static_cast<Impl*>(lv_event_get_user_data(e));
+  self.clear_images();
   self.screen=self.scroll_surface=self.control=self.level_label=self.status=self.apply_control=nullptr;
   self.phase=Phase::Idle;
 }
@@ -398,6 +557,8 @@ void composed(lv_obj_t* screen,bool has_groups,int scroll_y){
       auto* pct_lbl=label(o,std::to_string(pct)+"%",0,0,theme.muted);
       lv_obj_align(pct_lbl,LV_ALIGN_TOP_RIGHT,0,1);
       build_progress_bar(o,f,0,22,lv_pct(100));
+    }else if(f[0]=="IMAGE"&&f.size()==5){
+      build_image(p,f,view.width,0,0,false);
     }else if(f[0]=="READOUT"&&f.size()==4){
       auto* o=plain(p);child_width(o,row);lv_obj_set_height(o,46);
       auto* title=label(o,f[1],0,1,theme.muted);text_width(title,lv_pct(100));
@@ -453,7 +614,7 @@ int hitCoordinate(int k) const noexcept {
 }
 void render(bool theme_only=false){
   if(mono()){
-    lv_obj_clean(screen);lv_obj_remove_flag(screen,LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_clean(screen);clear_images();lv_obj_remove_flag(screen,LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_style_bg_color(screen,color(0x000000),0);
     const auto& heading=current.empty()?std::string("SPECTRE"):mono_content.heading;
     const auto& status_text=failed?std::string("STREAM FAILED"):current.empty()?std::string("WAITING"):mono_content.status;
@@ -468,7 +629,7 @@ void render(bool theme_only=false){
   const auto scroll_y=keep_scroll&&scroll_surface?lv_obj_get_scroll_y(scroll_surface):0;
   const auto small=compact();
   ignore_edit=false;keep_scroll=true;
-  lv_obj_clean(screen);lv_obj_remove_flag(screen,LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_clean(screen);clear_images();lv_obj_remove_flag(screen,LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_set_style_bg_color(screen,color(theme.surface),0);
   scroll_surface=control=level_label=status=apply_control=nullptr;current_level.clear();
   const std::string status_text=failed?"STREAM FAILED":applied>=0?"APPLIED "+std::to_string(applied)+"%":
@@ -533,6 +694,12 @@ void render(bool theme_only=false){
       lv_obj_align(pct_lbl,LV_ALIGN_TOP_RIGHT,-14,5);
       build_progress_bar(o,f,14,25,408);
       y+=48;
+    }else if(f[0]=="IMAGE"&&f.size()==5){
+      const int ih=std::atoi(f[3].c_str());
+      if(y+ih<=H){
+        build_image(screen,f,436,22,y,true);
+        y+=ih+8;
+      }
     }
   }
   lv_obj_update_layout(screen);
