@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#f5f5f3">
+<meta name="theme-color" content="#101116">
 <meta name="description" content="Spectre Panel renders streamed OpenUI as native LVGL widgets. Try interrupted-stream recovery right in your browser.">
 <title>Spectre Panel · OpenUI, on native displays</title>
 <link rel="stylesheet" href="style.css"><link rel="stylesheet" href="home.css">
@@ -23,15 +23,10 @@
 <main>
 <section class="landing" aria-labelledby="headline">
   <div class="landing-copy">
-    <div class="eyebrow"><span class="registration" aria-hidden="true"></span> DISPLAY SDK &nbsp;/&nbsp; 01</div>
-    <h1 id="headline">OpenUI,<br><span>on native<br class="title-break"> displays.</span></h1>
-    <p>Spectre Panel turns streamed OpenUI into real LVGL widgets. Try what happens to your edit when the stream cuts out.</p>
+    <div class="eyebrow"><span class="registration" aria-hidden="true"></span> THE LVGL DISPLAY SDK</div>
+    <h1 id="headline">OpenUI,<br><span>on native displays.</span></h1>
+    <p>Render streamed OpenUI as native LVGL widgets. Cut the stream, then see what happens to your edit.</p>
     <button class="primary start" id="tryRenderer" type="button" disabled><span id="startLabel">Try live renderer</span> <svg aria-hidden="true" width="14" height="14" viewBox="0 0 20 20" fill="none"><path d="M4 10h11m-5-5 5 5-5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-    <ol class="recovery-steps" aria-label="Recovery drill steps">
-      <li><span aria-hidden="true">01</span> Move the slider</li>
-      <li><span aria-hidden="true">02</span> Cut the stream</li>
-      <li><span aria-hidden="true">03</span> Retry and apply</li>
-    </ol>
   </div>
   <section class="stage" id="renderer" aria-label="Live renderer">
     <div class="stage-meta"><span>LIVE RENDERER</span><span>Browser simulation</span></div>
@@ -68,23 +63,42 @@
         </dl>
       </div>
     </div>
+    <ol class="recovery-steps" aria-label="Recovery drill steps">
+      <li><span aria-hidden="true">01</span> Move the slider</li>
+      <li><span aria-hidden="true">02</span> Cut the stream</li>
+      <li><span aria-hidden="true">03</span> Retry and apply</li>
+    </ol>
     <noscript><p class="no-script">Enable JavaScript to run the local WebAssembly simulator.</p></noscript>
   </section>
 </section>
 
 <section class="use-cases" id="examples" aria-labelledby="examples-title">
   <div class="eyebrow">01 &nbsp;/&nbsp; EXAMPLES</div>
-  <h2 id="examples-title" class="section-title">One SDK. Two different displays.</h2>
-  <div class="example-row">
-    <article>
+  <h2 id="examples-title" class="section-title">Same renderer.<br>Different jobs.</h2>
+  <article class="feature">
+    <div class="feature-display frame-excerpt">
+      <span class="feature-label">SPECTRE FRAME V1 · SAMPLE</span>
+      <pre><code>BEGIN|PUMP BENCH
+READOUT|Inlet|86.5| kPa
+READOUT|Outlet|104.2| kPa</code></pre>
+    </div>
+    <div class="feature-copy">
       <h3>Pump Bench</h3><p>A C++ host draws inlet and outlet pressure from a sample feed. No browser, model, or pump connection required.</p>
       <a href="https://github.com/atharva00721/spectre-panel/tree/main/sdk/examples/sensor">Browse the pump example</a>
-    </article>
-    <article>
-      <h3>Spectre Desk</h3><p>Follow a simulated CI run from running to failed to passed, or see which sample jobs need a decision.</p>
+    </div>
+  </article>
+  <article class="feature feature-alt">
+    <div class="feature-display event-excerpt">
+      <span class="feature-label">SPECTRE DESK · SAMPLE RUN</span>
+      <ol aria-label="Example build states">
+        <li><span>01</span> Running</li><li><span>02</span> Failed</li><li><span>03</span> Passed</li>
+      </ol>
+    </div>
+    <div class="feature-copy">
+      <h3>Spectre Desk</h3><p>Step through a simulated CI run, or open the read-only queue to see which sample job needs a decision.</p>
       <div class="example-links"><a href="?example=ci#renderer" id="startDesk">Try the CI example</a><a href="./attention/">Open Needs me</a></div>
-    </article>
-  </div>
+    </div>
+  </article>
 </section>
 
 <section class="quickstart" id="quickstart" aria-labelledby="sdk-title">
