@@ -488,6 +488,25 @@ Result Panel::submit(Generation token,FrameV1 frame){
   i.replace(next.final);
   return {};
 }
+Result Panel::replace_read_only(std::string_view id,FrameV1 frame,Generation& token){
+  if(!impl_||!impl_->screen)return {Error::NotAttached,"Attach before replacing a layout"};
+  if(!identity(id))return {Error::InvalidIdentity,"Document ID must be stable ASCII [A-Za-z0-9._:-] (1–64 bytes)"};
+  auto& i=*impl_;
+  if(i.press||i.phase==Phase::Receiving)return {Error::Busy,"An input gesture or stream is still active"};
+  CheckedFrame next;
+  auto r=parse(frame,next);
+  if(!r)return r;
+  if(!next.final)return {Error::NotFinal,"A layout replacement requires END|1"};
+  if(!next.control.empty())return {Error::NotReadOnly,"A layout replacement cannot contain Level or Apply"};
+  if(generation_==std::numeric_limits<Generation>::max())return {Error::Limit,"Generation space exhausted"};
+  token=++generation_;
+  i.document.assign(id.data(),id.size());
+  i.levels.clear();
+  i.applied=-1;i.commits=0;i.keep_scroll=false;i.failed=false;i.phase=Phase::Ready;
+  i.banner=std::move(next.banner);i.current=std::move(next.rows);
+  i.replace(true);
+  return {};
+}
 Result Panel::interrupt(Generation token){
   if(!impl_||!impl_->screen)return {Error::NotAttached,"Attach before interrupting"};
   if(!token||token!=generation_)return {Error::StaleGeneration,"Interrupt does not belong to this generation"};

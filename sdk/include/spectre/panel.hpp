@@ -33,7 +33,8 @@ struct Theme {
 
 enum class Error : std::uint8_t {
   Ok, Allocation, AlreadyAttached, NotAttached, InvalidIdentity, WrongRetry,
-  StaleGeneration, StreamClosed, UnsupportedVersion, InvalidFrame, Limit, InvalidViewport, InvalidTheme
+  StaleGeneration, StreamClosed, UnsupportedVersion, InvalidFrame, Limit, InvalidViewport, InvalidTheme,
+  Busy, NotFinal, NotReadOnly
 };
 
 struct Result {
@@ -87,6 +88,9 @@ public:
   void on_action(ActionCallback callback,void* context=nullptr) noexcept;
   Result begin(std::string_view document_id, Start mode, Generation& token);
   Result submit(Generation token, FrameV1 frame);
+  // Validate and replace in one UI-context call. On failure no state, visuals,
+  // local edits or active generation change. Only final, read-only frames.
+  Result replace_read_only(std::string_view document_id,FrameV1 frame,Generation& token);
   Result interrupt(Generation token);
   // true before dispatching a pointer press; false AFTER dispatching release.
   void pointer_active(bool down);
