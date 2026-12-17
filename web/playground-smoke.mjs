@@ -47,6 +47,9 @@ const shipIt = readFileSync('../examples/ship-it.oui', 'utf8');
 const judgeStream = readFileSync('../examples/renderer-judge/stream.oui', 'utf8');
 assert.equal(await streamDocument(device, shipIt, { pause: () => Promise.resolve(), onSource: () => device.tick(40, rgba) }), 'ready');
 assert.equal(device.state().ready, 1);
+// Advance the regular LVGL settle animations before comparing the actual
+// display; the rejected input itself must send no commands or change pixels.
+for(let i=0;i<8;i++)device.tick(100,rgba);
 const stablePixels=pixels();
 const stableState=device.state();
 let commandsSentOnError = 0;
