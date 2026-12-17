@@ -49,7 +49,7 @@ its own read-only document without Desk, JavaScript, or browser files.
 | WebAssembly WASI, Zig 0.13, LVGL 9.4.0 | Browser uses the same core and a small explicit host, no rewriting of C++ before compilation |
 | ESP32-S3 Xtensa object build | Core `panel.o` and `bridge.o` compile with Espressif GCC 14.2.0 (`esp-14.2.0_20260121`); no ESP-IDF firmware link, TFT/touch driver, flash, hardware run, or RAM/performance measurement |
 | Widget subset | Stack/Card row or column, Text, Readout, History chart, Level, local Apply and inert buttons |
-| Screen and interaction | One active 480×360 child surface per Panel; host controls display, tick, pointer input and action routing |
+| Screen and interaction | One active host-sized child surface per Panel. Defaults to 480×360, with offscreen LVGL pixels, scrolling and actual pointer tests at 320×240 and 240×240. Host supplies display, input, and tick |
 | Not supported | General OpenUI actions/reactivity, queries, mutations, arbitrary widgets, hardware I/O, persistence, or parallel thread calls |
 
 To repeat the ESP32-S3 **compile-only** check, install Espressif's toolchain,

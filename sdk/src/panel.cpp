@@ -159,6 +159,10 @@ struct Panel::Impl {
   explicit Impl(Panel& p) : owner(p) {}
   Panel& owner;
   lv_obj_t* screen=nullptr;
+  lv_obj_t* scroll_surface=nullptr;
+  Viewport view{};
+  bool keep_scroll=false;
+  bool compact() const noexcept { return view.width!=W||view.height!=H; }
   bool press=false,ready=false,pending_render=false,pending_ready=false,failed=false,ignore_edit=false;
   Phase phase=Phase::Idle;
   std::string document;
@@ -185,7 +189,7 @@ static lv_obj_t* box(lv_obj_t* p,int x,int y,int w,int h,unsigned c,int radius){
 }
 static void on_surface_delete(lv_event_t* e) noexcept{
   auto& self=*static_cast<Impl*>(lv_event_get_user_data(e));
-  self.screen=self.control=self.level_label=self.status=self.apply_control=nullptr;
+  self.screen=self.scroll_surface=self.control=self.level_label=self.status=self.apply_control=nullptr;
   self.phase=Phase::Idle;
 }
 static void on_level(lv_event_t* e){
@@ -225,19 +229,22 @@ static lv_obj_t* plain(lv_obj_t* p){
 static void text_width(lv_obj_t* o,int width){
   lv_obj_set_width(o,width);lv_label_set_long_mode(o,LV_LABEL_LONG_DOT);
 }
-void composed(lv_obj_t* screen){
-  auto* viewport=plain(screen);lv_obj_set_pos(viewport,22,76);lv_obj_set_size(viewport,436,H-86);
+void composed(lv_obj_t* screen,bool has_groups,int scroll_y){
+  const auto small=compact();
+  const int margin=small?10:22,top=small?54:76,bottom=small?8:10;
+  auto* viewport=plain(screen);scroll_surface=viewport;
+  lv_obj_set_pos(viewport,margin,top);lv_obj_set_size(viewport,view.width-2*margin,view.height-top-bottom);
   lv_obj_add_flag(viewport,LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_set_scroll_dir(viewport,LV_DIR_VER);
   lv_obj_set_scrollbar_mode(viewport,LV_SCROLLBAR_MODE_AUTO);
-  flex(viewport,false,0);
+  flex(viewport,false,small?6:0);
   std::vector<std::pair<lv_obj_t*,bool>> parents{{viewport,false}};
-  for(size_t i=1;i<current.size();i++){
+  for(size_t i=has_groups?1:0;i<current.size();i++){
     const auto& f=current[i];if(f.empty())continue;
     auto [p,row]=parents.back();
     if(f[0]=="GROUP"&&f.size()==5&&parents.size()<8){
       auto* o=plain(p);child_width(o,row);lv_obj_set_height(o,LV_SIZE_CONTENT);
-      const bool child_row=f[2]=="row";
+      const bool child_row=f[2]=="row"&&(!small||view.width>=300);
       const int gap=std::clamp(std::atoi(f[3].c_str()),0,24);
       if(f[1]=="Card"){
         lv_obj_set_style_pad_all(o,9,0);
@@ -297,6 +304,7 @@ void composed(lv_obj_t* screen){
       if(is_apply){apply_control=o;lv_obj_add_event_cb(o,on_apply,LV_EVENT_CLICKED,this);}
     }
   }
+  if(scroll_y>0){lv_obj_update_layout(screen);lv_obj_scroll_to_y(viewport,scroll_y,LV_ANIM_OFF);}
 }
 // Geometry uses actual widgets (including nesting and scroll offset), never a
 // fixture-specific set of coordinates. The WASM host exposes these indices.
@@ -315,14 +323,27 @@ int hitCoordinate(int k) const noexcept {
   switch(k){case 0:return a.x1;case 1:return a.x2;case 2:return y;case 3:return x;default:return y;}
 }
 void render(){
-  ignore_edit=false; lv_obj_clean(screen);lv_obj_remove_flag(screen,LV_OBJ_FLAG_SCROLLABLE);
+  const auto scroll_y=keep_scroll&&scroll_surface?lv_obj_get_scroll_y(scroll_surface):0;
+  const auto small=compact();
+  ignore_edit=false;keep_scroll=true;
+  lv_obj_clean(screen);lv_obj_remove_flag(screen,LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_set_style_bg_color(screen,color(0x101723),0);
-  control=level_label=status=apply_control=nullptr;current_level.clear();
-  label(screen,"SPECTRE / OPENUI ON LVGL",22,15,0x7deac7);
-  status=label(screen,failed?"STREAM FAILED":ready?"STREAM COMPLETE":"RECEIVING OPENUI",305,15,failed?0xff9a84:0x92a4b8);
-  auto* heading=label(screen,banner,21,36,0xecf4fb,large_font());text_width(heading,438);
-  if(!current.empty()&&!current[0].empty()&&current[0][0]=="COMPOSE"){
-    composed(screen);lv_obj_update_layout(screen);return;
+  scroll_surface=control=level_label=status=apply_control=nullptr;current_level.clear();
+  const char* status_text=failed?"STREAM FAILED":ready?"STREAM COMPLETE":"RECEIVING OPENUI";
+  if(small){
+    label(screen,"SPECTRE",10,8,0x7deac7);
+    status=label(screen,status_text,76,8,failed?0xff9a84:0x92a4b8);
+    text_width(status,view.width-86);
+    auto* heading=label(screen,banner,10,27,0xecf4fb,medium_font());
+    text_width(heading,view.width-20);
+  }else{
+    label(screen,"SPECTRE / OPENUI ON LVGL",22,15,0x7deac7);
+    status=label(screen,status_text,305,15,failed?0xff9a84:0x92a4b8);
+    auto* heading=label(screen,banner,21,36,0xecf4fb,large_font());text_width(heading,438);
+  }
+  const bool has_groups=!current.empty()&&!current[0].empty()&&current[0][0]=="COMPOSE";
+  if(small||has_groups){
+    composed(screen,has_groups,small?scroll_y:0);lv_obj_update_layout(screen);return;
   }
   int y=77;
   for(const auto& f:current){
@@ -365,16 +386,22 @@ void render(){
 };
 
 Panel::~Panel(){detach();}
-Result Panel::attach(lv_obj_t* parent){
+Result Panel::attach(lv_obj_t* parent){return attach(parent,{});}
+Result Panel::attach(lv_obj_t* parent,Viewport viewport){
   if(impl_&&impl_->screen)return {Error::AlreadyAttached,"Panel already attached"};
   if(impl_)detach();
   if(!parent)return {Error::NotAttached,"Expected a valid LVGL parent"};
+  lv_obj_update_layout(parent);
+  if(viewport.width<200||viewport.height<180||viewport.width>1024||viewport.height>1024||
+    viewport.width>lv_obj_get_content_width(parent)||viewport.height>lv_obj_get_content_height(parent))
+    return {Error::InvalidViewport,"Viewport must be 200–1024 × 180–1024 and fit the LVGL parent"};
   auto* impl=new(std::nothrow) Impl(*this);
   if(!impl)return {Error::Allocation,"Could not allocate Panel"};
   impl->screen=lv_obj_create(parent);
   if(!impl->screen){delete impl;return {Error::Allocation,"Could not create LVGL surface"};}
   lv_obj_remove_style_all(impl->screen);
-  lv_obj_set_size(impl->screen,width,height);
+  impl->view=viewport;
+  lv_obj_set_size(impl->screen,viewport.width,viewport.height);
   lv_obj_set_pos(impl->screen,0,0);
   lv_obj_set_style_bg_opa(impl->screen,LV_OPA_COVER,0);
   lv_obj_remove_flag(impl->screen,LV_OBJ_FLAG_CLICKABLE);
@@ -400,7 +427,7 @@ Result Panel::begin(std::string_view id,Start mode,Generation& token){
   token=++generation_;
   i.document.assign(id.data(),id.size());
   i.phase=Phase::Receiving;i.failed=false;i.ignore_edit=i.press;
-  i.applied=-1;i.commits=0;
+  i.applied=-1;i.commits=0;i.keep_scroll=false;
   i.banner="Waiting for OpenUI";i.current.clear();i.replace(false);
   return {};
 }

@@ -7,7 +7,9 @@ Desk, POSIX, WebAssembly, network, storage, or display drivers. All examples
 share this implementation.
 
 1. Host initializes LVGL/display/input/ticks and provides an LVGL parent.
-   Attach creates a 480×360 child; detach deletes only that child. The caller
+   Attach creates a 480×360 child by default. Use `attach(parent, Viewport{w,h})`
+   to lay out real LVGL widgets in a smaller native viewport without scaling.
+   Detach deletes only the owned child. The caller
    **must** detach before destroying the parent or shutting down LVGL.
 2. Start a document using `begin(id, Start::Fresh, token)` or retry that same
    interrupted document with `Start::Retry`. Install an optional callback.
@@ -48,7 +50,11 @@ last accepted visual tree. It returns an error code, stable detail, and a
 rejected without changing current state. The library does not impose an SSE
 termination policy: the host must only set `END|1` when valid and truly final.
 
-The internal display surface is fixed to 480×360. v0.1 supports one Level and
+The default 480×360 layout is unchanged. Optional viewports must fit the
+parent and be within 200–1024 pixels wide and 180–1024 high. Compact flex
+mode scrolls the content and stacks row groups below 300px width. Offscreen
+LVGL pixel and pointer tests cover 320×240 and 240×240, not physical panels.
+v0.1 supports one Level and
 one local Apply per document, not general reactive OpenUI actions, dynamic
 widgets, or a multi-display firmware. Bounds: 8192 bytes/frame, 80 records,
 30 nodes in a composed tree, 5 levels below root, and at most 32 distinct

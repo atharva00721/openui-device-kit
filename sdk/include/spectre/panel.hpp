@@ -14,10 +14,11 @@ inline constexpr std::uint16_t wire_version=1;
 inline constexpr std::size_t max_frame_bytes=8192, max_records=80, max_identity_bytes=64;
 inline constexpr int width=480, height=360;
 using Generation=std::uint64_t;
+struct Viewport {int width=spectre::width,height=spectre::height;};
 
 enum class Error : std::uint8_t {
   Ok, Allocation, AlreadyAttached, NotAttached, InvalidIdentity, WrongRetry,
-  StaleGeneration, StreamClosed, UnsupportedVersion, InvalidFrame, Limit
+  StaleGeneration, StreamClosed, UnsupportedVersion, InvalidFrame, Limit, InvalidViewport
 };
 
 struct Result {
@@ -62,6 +63,8 @@ public:
   Panel(Panel&&)=delete;
   Panel& operator=(Panel&&)=delete;
   Result attach(lv_obj_t* parent);
+  // Coordinates are LVGL display coordinates. The surface is not scaled.
+  Result attach(lv_obj_t* parent,Viewport viewport);
   void detach() noexcept;
   void on_action(ActionCallback callback,void* context=nullptr) noexcept;
   Result begin(std::string_view document_id, Start mode, Generation& token);

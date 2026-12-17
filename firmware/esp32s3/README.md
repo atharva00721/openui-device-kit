@@ -30,6 +30,20 @@ N16R8 board may use that smaller map after the exact board and actual flash
 are verified. Building does not flash. No tool here selects a port or writes
 to a connected board automatically.
 
+## Verified toolchain results
+
+The [private ESP-IDF 5.4.4 build](https://github.com/atharva00721/spectre-panel/actions/runs/50028773915)
+compiled and linked the 480×360 headless app. The app binary is 501,600
+bytes (52% of the 1 MiB app partition remained free). The linker reports
+75,751 bytes of DIRAM used, 266,009 bytes remaining before runtime, and
+16,383 of 16,384 bytes in its separate IRAM category. Runtime heap, pixels,
+and touch remain unknown until on-board testing. No firmware was flashed.
+
+The SDK also has verified offscreen LVGL 320×240 and 240×240 viewports.
+That is a layout capability, not a physical display profile. A smaller
+display host can explicitly pass its verified size with the SDK Viewport API;
+this headless firmware's default USB hello remains 480×360.
+
 ## Resource budget
 
 - 9,600 bytes RGB565 draw slab (480 × 10 × 2) for the 480×360 LVGL surface;
