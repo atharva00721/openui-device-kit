@@ -12,7 +12,7 @@ make deps && make -j4
 npm start -- examples/ship-it.oui
 ```
 
-Open [127.0.0.1:4173](http://127.0.0.1:4173/). This streams the [Renderer track’s starter document](https://www.burnthechat.com/leaderboard/) unchanged into LVGL: the **All green** heading, **Tests / 188** stat, and the native **Ship it** button. The button is disabled because the source declares no action.
+Open [127.0.0.1:4173](http://127.0.0.1:4173/). This streams the [Renderer track’s starter document](https://www.burnthechat.com/#renderer) unchanged into LVGL: the **All green** heading, **Tests / 188** stat, and the native **Ship it** button. The button is disabled because the source declares no action.
 
 Stop the first server with Ctrl+C, then run the interruptible control example on the same local URL:
 
@@ -54,5 +54,4 @@ On a clean stream, the official parser progressively supplies supported snapshot
 
 - **[Install the C++ SDK](sdk/)** · **[Public API and frame contract](sdk/CONTRACT.md)** · **[Independent Pump Bench example](sdk/examples/sensor/)**. Your host supplies display, input, and ticks; link `Spectre::Panel`. The C++ library draws validated frames and does not require Node.js, the browser, or a model itself.
 - **[Compose your own layout](COMPOSITION.md)** or pass a supported file to `npm start -- path/to/layout.oui`. The supported desktop live provider mode is opt-in: `npm start -- --live "Make a greenhouse humidity panel"` with explicitly configured `SPECTRE_BASE_URL`, `SPECTRE_MODEL`, and any required `SPECTRE_API_KEY`. It uses OpenAI-compatible text SSE, can make billable calls, and is not used by either demo. The integration check uses a mock provider.
-- **[Browser examples and build](web/README.md)** · **[Spectre Desk: Needs me](web/ATTENTION.md)**. Desk’s default feed is simulated; the optional local read-only CLI can inspect public GitHub Actions runs. The hosted playground and earlier walkthrough may lag this source.
-- **[Local device setup](tools/spectre-setup/)** · **[Device and firmware notes](docs/reference-kit.md)**. Sensor starter programs use replay or supplied snapshots; desktop/monochrome previews are not hardware verification. Keep board-specific validation separate from the Renderer demo.
+- **[Browser lab](https://spectre-panel.vercel.app/examples/recovery/)** · **[Device setup guide](https://spectre-panel.vercel.app/docs/)**. The hosted playground and earlier walkthrough may lag this source. Full-project examples, CI and sensor tools are separate from this renderer quickstart. A simulator or device preflight is not physical hardware verification.

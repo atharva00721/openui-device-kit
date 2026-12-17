@@ -28,6 +28,10 @@
 
 [Event rules](https://www.burnthechat.com/#rules) require OpenUI Lang to drive native widgets while the answer streams and a reproducible example judges can install. Spec coverage, streaming and code quality are scored equally, each 1–5. LVGL was not listed on the [official integrations page](https://www.openui.com/docs/integrations) at review; other LVGL contest entries exist, so don't claim to be first or only. The Mac Studio is judged; upvotes are the separate PS5 prize. Submission closes **December 20, 11:59 pm PT / December 21, 1:29 pm IST**.
 
+## If publishing a minimal source package
+
+Use an allowlisted export from the final integrated commit, not the private repository history. Keep the root README, LICENSE, COMPOSITION, npm manifests, Makefile, CMakeLists, renderer sources and desktop smoke tests; the `cmake/`, `sdk/`, `tools/judge-proof/`, and `tools/renderer-judge/` source directories; and `examples/ship-it.oui` plus `examples/renderer-judge/`. Their relative documentation links and run paths must resolve from the exported root. The hosted lab and setup guide are optional, external examples, so the application, site and firmware trees are not required for the quickstart. Omit this private draft, `.git`, local credentials and config, `node_modules`, LVGL downloads, compiled objects, and unpublished artifacts. Test both README commands from the unpacked package as the final release gate; omit or revise a README link if its target was intentionally excluded.
+
 ## X draft · do not post
 
 I built OpenUI Device Kit for @openuidev’s Burn the Chat. The unchanged starter streams into native LVGL. Cut the stream mid-edit: Apply locks; retry keeps your setting. One click, one local event. Keyless desktop demo: [APPROVED BUILD LINK]
