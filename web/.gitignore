@@ -1,0 +1,15 @@
+/.zig/
+/.toolchain/
+/.build/
+/node_modules/
+/panel.cpp
+/panel-web.cpp
+/renderer.mjs
+/live.mjs
+/live-web.mjs
+/lv_conf.h
+/site/*.wasm
+/site/licenses.txt
+/site/demo.mp4
+/site/app.js
+/site/.vercel/

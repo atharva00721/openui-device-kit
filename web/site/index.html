@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f5f4ee">
+<meta name="description" content="Try a real LVGL control panel in your browser. Change the slider while OpenUI streams, disconnect, and see which value survives.">
+<title>Spectre Panel · OpenUI on LVGL</title>
+<link rel="stylesheet" href="style.css"><link rel="icon" href="mark.svg">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header><div class="brand"><img width="33" height="33" alt="" src="mark.svg">Spectre Panel</div>
+<a class="film" href="demo.mp4" id="watch"><svg width="12" height="14" viewBox="0 0 12 14" fill="currentColor" aria-hidden="true"><path d="M1 1L11 7 1 13Z"/></svg> Watch demo <span>0:58</span></a></header>
+<main>
+<section class="intro">
+  <h1>Break the stream.<br>Keep your setting.</h1>
+  <p>OpenUI builds a control panel as it streams. Try the real LVGL widgets below, running in your browser with WebAssembly.</p>
+</section>
+<div class="lab">
+<section class="bench" aria-label="Interactive control panel">
+  <div class="instrument">
+    <div class="bezel"><i></i><b>SP / 01</b><span></span><i></i></div>
+    <canvas width="480" height="360" id="screen" tabindex="0" aria-label="Target airflow. Drag the slider or press the left and right arrows to adjust. Press Enter to apply once unlocked.">Interactive LVGL control panel. Use the controls alongside it to set 70% and apply after retry.</canvas>
+    <div class="bezel base"><i></i><span>480 × 360 &nbsp; / &nbsp; RGB565</span><b class="lamp"></b><i></i></div>
+  </div>
+</section>
+<section class="guide" aria-label="Stream recovery demo">
+  <div class="row"><span class="tag" id="step">STARTING</span><button class="reset" id="reset" type="button" disabled>↻ Restart</button></div>
+  <div aria-live="polite" aria-atomic="true"><h2 id="title">Loading LVGL…</h2>
+  <p id="hint">Starting the simulator on this device.</p></div>
+  <div class="actions"><button type="button" id="next" disabled>Loading…</button><button id="preset" type="button" hidden>Set 70%</button></div>
+  <dl>
+    <div><dt>Stream default</dt><dd id="model">—</dd></div>
+    <div><dt>Slider</dt><dd id="level">—</dd></div>
+    <div><dt>Apply events</dt><dd id="count">0</dd></div>
+  </dl>
+</section>
+</div>
+<details><summary>OpenUI source <span id="lines"></span></summary>
+<pre id="code"></pre></details>
+<footer><span>Local test stream · No model calls or hardware commands</span><a href="licenses.txt">Licenses</a></footer>
+</main>
+<dialog aria-label="Spectre Panel video walkthrough" id="film"><div class="row"><b>Desktop simulator · 0:58</b><button id="close" type="button">Close ×</button></div>
+<video controls playsinline preload="none" src="demo.mp4"></video></dialog>
+</body>
+</html>

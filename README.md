@@ -6,6 +6,10 @@ Spectre Panel renders OpenUI Lang as real LVGL 9.4 widgets in a C++ process.
 The desktop browser shows the 480×360 framebuffer, relays pointer input and
 lets you inspect the incoming source. Apply only updates a local simulator.
 
+[Try it in your browser](https://spectre-panel.vercel.app/) · [Watch the 58-second demo](https://spectre-panel.vercel.app/demo.mp4) · [Rebuild the WebAssembly version](web/)
+
+The web demo runs the LVGL widgets in WebAssembly with a local test stream. It does not call a model or control physical hardware.
+
 ## Try the failure drill (no key)
 
 Use Node.js 22+, npm, Git, make, and a C/C++17 toolchain. Tested on Linux.
