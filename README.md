@@ -1,7 +1,5 @@
 # OpenUI Device Kit · Native LVGL renderer
 
-Stream OpenUI Lang into native LVGL widgets. This independent renderer uses the official OpenUI streaming parser, a C++17 LVGL 9.4 renderer, and a browser viewer for the native RGB565 framebuffer. The browser forwards input; it does not mirror the widgets in HTML.
-
 ## Run the Renderer entry from source
 
 From the repository root on Linux, use Node.js 22+, npm, Git, GNU Make, a C compiler, and a C++17 compiler. The desktop build and both local demos also build and run on macOS with Xcode Command Line Tools. Install needs network access; both demos run locally without a model, account, or API key.
@@ -25,20 +23,9 @@ npm start -- --fault-demo
 3. Click **Retry stream**. The same control arrives with a new **15%** default, but your **70%** edit survives.
 4. Click **Apply** on the LVGL display once after completion (or focus the canvas and press Enter). The process prints `APPLIED 70` for that local event. No API or hardware command is sent.
 
-## Use the CLI or embed the SDK
+## What it does
 
-From the repository root, after `npm ci --ignore-scripts`, run the bundled CLI directly:
-
-```sh
-node ./bin/openui-lvgl.mjs validate examples/ship-it.oui
-node ./bin/openui-lvgl.mjs frame examples/ship-it.oui
-node ./bin/openui-lvgl.mjs preview examples/ship-it.oui --port 4173
-node ./bin/openui-lvgl.mjs fault-demo --port 4173
-```
-
-`validate` and `frame` accept `-` for stdin and require no native build. `preview` and `fault-demo` use the native LVGL binary built with `make deps && make -j4`. If 4173 is occupied, set `--port 4175` (or `PORT=4175 npm start -- examples/ship-it.oui`). For usage, run `npm start -- --help` or `node ./bin/openui-lvgl.mjs --help`.
-
-To embed the C++17 LVGL renderer (`spectre_panel` / `Spectre::Panel`) directly in your own CMake application, see [docs/embed.md](docs/embed.md) and the minimal example in [sdk/examples/embed/](sdk/examples/embed/).
+Stream OpenUI Lang into native LVGL widgets. This independent renderer uses the official OpenUI streaming parser, a C++17 LVGL 9.4 renderer, and a browser viewer for the native RGB565 framebuffer. The browser forwards input; it does not mirror the widgets in HTML.
 
 ## What renders natively
 
@@ -57,6 +44,25 @@ To embed the C++17 LVGL renderer (`spectre_panel` / `Spectre::Panel`) directly i
 | `Progress` | Read-only labeled LVGL bar (`lv_bar`) clamped to `0..max` (default `max` 100); no input. |
 | `Image` | Bounded inline PNG (`data:image/png;base64,...` only; no URLs or files), max 3000 decoded bytes (4000 base64 bytes) and 240×240 px; decoded via LVGL LodePNG into panel-owned memory with `alt` label fallback on decode failure. |
 | `Level`, `Buttons`, `Button`, `Apply` | One native slider and a single local Apply action per document. A canonical button with no action is visibly disabled. Only the supported local `@ApplyLevel()` action can commit. |
+
+## Use it in your project
+
+From the repository root, after `npm ci --ignore-scripts`, run the bundled CLI directly:
+
+```sh
+node ./bin/openui-lvgl.mjs validate examples/ship-it.oui
+node ./bin/openui-lvgl.mjs frame examples/ship-it.oui
+node ./bin/openui-lvgl.mjs preview examples/ship-it.oui --port 4173
+node ./bin/openui-lvgl.mjs fault-demo --port 4173
+```
+
+`validate` and `frame` accept `-` for stdin and require no native build. `preview` and `fault-demo` use the native LVGL binary built with `make deps && make -j4`. If 4173 is occupied, set `--port 4175` (or `PORT=4175 npm start -- examples/ship-it.oui`). For usage, run `npm start -- --help` or `node ./bin/openui-lvgl.mjs --help`.
+
+To embed the C++17 LVGL renderer (`spectre_panel` / `Spectre::Panel`) directly in your own CMake application, see [docs/embed.md](docs/embed.md) and the minimal example in [sdk/examples/embed/](sdk/examples/embed/).
+
+Five runnable examples: [station status](examples/station-status.oui), [release checklist](examples/release-checklist.oui), [fan settings](examples/fan-settings.oui), [incident summary](examples/incident-summary.oui), and [service handoff](examples/service-handoff.oui). Run one with `npm start -- examples/fan-settings.oui` or select it in a locally rebuilt Playground.
+
+## Limits
 
 This is a **bounded OpenUI subset**, not a general renderer for all stock components. It does not support arbitrary forms, reactive state, queries, mutations, external tool actions, or full styling. The demo uses one 480 × 360 software display with printable ASCII; no connected screen, sensor, physical ESP32 execution, or on-device latency is claimed.
 
