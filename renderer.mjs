@@ -23,10 +23,27 @@ const image = widget('Image','A bounded inline PNG image (data:image/png;base64,
   width:z.number().optional(),
   height:z.number().optional()
 });
+// Canonical v1 fixture Tag(text, color?) and React Tag(text, icon?, size?, variant?).
+// React icons are out of scope; pass null to specify the subsequent fields.
+const tagSize=z.enum(['sm','md','lg']).nullish();
+const tag=widget('Tag','A bounded read-only tag (no icon)',{
+  text:z.string(),iconOrColor:z.string().nullish(),size:tagSize,
+  variant:z.enum(['neutral','info','success','warning','danger']).nullish()
+});
+const tagBlock=widget('TagBlock','A short row of read-only tag labels',{
+  tags:z.array(z.string()),size:tagSize
+});
+const callout=widget('Callout','A static, plain-text feedback banner',{
+  variant:z.enum(['info','warning','error','success','neutral']),
+  title:z.string(),description:z.string(),visible:z.boolean().nullish()
+});
+const codeBlock=widget('CodeBlock','Bounded plain monospace source (no syntax highlighting)',{
+  language:z.string(),codeString:z.string()
+});
 export const library = createLibrary({id:'spectre-lvgl',root:'Panel',components:[
   widget('Panel','An LVGL panel made of a short vertical list of native widgets',{
-    title:z.string(), widgets:z.array(z.union([readout.ref,spark.ref,slider.ref,button.ref,divider.ref,badge.ref,progress.ref,image.ref]))
-  }),readout,spark,slider,button,divider,badge,progress,image
+    title:z.string(), widgets:z.array(z.union([readout.ref,spark.ref,slider.ref,button.ref,divider.ref,badge.ref,progress.ref,image.ref,tag.ref,tagBlock.ref,callout.ref,codeBlock.ref]))
+  }),readout,spark,slider,button,divider,badge,progress,image,tag,tagBlock,callout,codeBlock
 ]});
 export const demoProgram = [
   'root = Panel("WORKBENCH AIR", [metric, control, chart, action])',
@@ -76,7 +93,7 @@ const compatButton=widget('Button','Button with an optional local simulator acti
 });
 const applyLevel=defineAction({name:'ApplyLevel',description:'Commit the current simulator level only',params:z.object({})});
 export const stackLibrary=createLibrary({
-  id:'spectre-lvgl-stack',root:'Stack',components:[stack,card,cardHeader,text,fixtureText,listBlock,listItem,table,column,metric,stat,divider,badge,progress,image,buttons,compatButton,readout,spark,slider,button],
+  id:'spectre-lvgl-stack',root:'Stack',components:[stack,card,cardHeader,text,fixtureText,listBlock,listItem,table,column,metric,stat,divider,badge,progress,image,tag,tagBlock,callout,codeBlock,buttons,compatButton,readout,spark,slider,button],
   actions:[applyLevel]
 });
 
@@ -202,9 +219,60 @@ function formatProgress(v){
   return 'PROGRESS|'+label+'|'+String(clamped)+'|'+String(maxVal);
 }
 
+const fixtureTagColors=Object.freeze({gray:'neutral',green:'success',red:'danger'});
+const tagVariants=new Set(['neutral','info','success','warning','danger']);
+const staticTagSizes=new Set(['sm','md','lg']);
+const calloutVariants=new Set(['info','warning','error','success','neutral']);
+function staticField(component,field,value,limit){
+  if(typeof value!=='string'||value.length>limit||!value.trim()||!/^[ -~]+$/.test(value)||value.includes('|'))
+    throw Error(`${component} ${field} must be 1 to ${limit} bytes of printable ASCII without pipe separators`);
+  return value;
+}
+function staticTagSize(component,v){
+  const size=v??'md';
+  if(!staticTagSizes.has(size))throw Error(`${component} size must be sm, md, or lg`);
+  return size;
+}
+function formatTag(v){
+  const text=staticField('Tag','text',v.text,32);
+  let variant=v.variant??'neutral';
+  if(v.iconOrColor!=null){
+    if(!Object.hasOwn(fixtureTagColors,v.iconOrColor)||v.size!=null||v.variant!=null)
+      throw Error('Tag color must be gray, green, or red in the fixture signature; React Tag icons are not supported');
+    variant=fixtureTagColors[v.iconOrColor];
+  }
+  if(!tagVariants.has(variant))throw Error('Tag variant must be neutral, info, success, warning, or danger');
+  return 'TAG|'+text+'|'+staticTagSize('Tag',v.size)+'|'+variant;
+}
+function formatTagBlock(v){
+  if(!Array.isArray(v.tags)||v.tags.length<1||v.tags.length>5)
+    throw Error('TagBlock tags must contain 1 to 5 labels');
+  return ['TAGS',staticTagSize('TagBlock',v.size),...v.tags.map((name,i)=>
+    staticField('TagBlock','tags['+i+']',name,32))].join('|');
+}
+function formatCallout(v){
+  if(!calloutVariants.has(v.variant))throw Error('Callout variant must be info, warning, error, success, or neutral');
+  if(v.visible!=null)throw Error('Callout visible is unsupported; only a static Callout is rendered');
+  const title=staticField('Callout','title',v.title,48);
+  return 'CALLOUT|'+title+'|'+v.variant+'|'+staticField('Callout','description',v.description,64);
+}
+function parseCodeBlock(v){
+  const language=staticField('CodeBlock','language',v.language,20);
+  if(typeof v.codeString!=='string'||!v.codeString.trim())
+    throw Error('CodeBlock codeString needs at least one non-blank source line');
+  const lines=v.codeString.split('\n');
+  if(lines.length>5||lines.some(line=>line.length>48||!/^[ -~]*$/.test(line)))
+    throw Error('CodeBlock codeString must contain 1 to 5 printable ASCII lines of up to 48 bytes each');
+  // Hex keeps pipes, spaces and backslashes lossless without changing the V1
+  // newline- and pipe-delimited record syntax.
+  const fields=lines.map(line=>Array.from(line,c=>c.charCodeAt(0).toString(16)).join(''));
+  return {record:['CODE',language,...fields].join('|'),height:42+18*lines.length};
+}
+const staticFormatters={Tag:formatTag,TagBlock:formatTagBlock,Callout:formatCallout,CodeBlock:v=>parseCodeBlock(v).record};
+
 // Row footprints include spacing in panel.cpp. Reject unsupported final
 // layouts instead of arming a panel whose controls were silently omitted.
-const rowHeight={Readout:57,History:82,Level:68,Apply:41,Divider:12,Badge:30,Progress:48,Image:0};
+const rowHeight={Readout:57,History:82,Level:68,Apply:41,Divider:12,Badge:30,Progress:48,Image:0,Tag:34,TagBlock:34,Callout:76,CodeBlock:0};
 function validateLayout(title,nodes){
   if(!safe(title).trim()||!nodes.length)throw Error('Expected a named, non-empty panel');
   let levels=0,buttons=0,height=77;
@@ -214,6 +282,8 @@ function validateLayout(title,nodes){
     if(n.typeName==='Badge')formatBadge(n.props);
     else if(n.typeName==='Progress')formatProgress(n.props);
     else if(n.typeName==='Image')height+=parseImageSpec(n.props).height+8;
+    else if(n.typeName==='CodeBlock')height+=parseCodeBlock(n.props).height;
+    else if(Object.hasOwn(staticFormatters,n.typeName))staticFormatters[n.typeName](n.props);
     else if(n.typeName!=='Divider'&&!safe(n.props.label).trim())throw Error('Empty widget label');
     if(n.typeName==='Level')levels++;
     if(n.typeName==='Apply')buttons++;
@@ -468,6 +538,9 @@ function compose(root,done,readSources){
               try{records.push(formatImage(v));}catch{return;}
             }else records.push(formatImage(v));
             break;
+          case 'Tag': case 'TagBlock': case 'Callout': case 'CodeBlock':
+            records.push(staticFormatters[n.typeName](v));
+            break;
           case 'Text':
             records.push('TEXT|'+staticText(v.text)+'|'+(v.variant==='heading'?1:0));
             break;
@@ -521,6 +594,8 @@ function widgetRecord(n){
     case 'Badge': try{return formatBadge(v);}catch{return null;}
     case 'Progress': try{return formatProgress(v);}catch{return null;}
     case 'Image': try{return formatImage(v);}catch{return null;}
+    case 'Tag': case 'TagBlock': case 'Callout': case 'CodeBlock':
+      try{return staticFormatters[n.typeName](v);}catch{return null;}
   }
 }
 

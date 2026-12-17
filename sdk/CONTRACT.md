@@ -44,10 +44,15 @@ hosts must supply their own auth, integrity, transport framing and anti-replay.
 | Inert Button | `INERT|label` in composed trees |
 | Divider | `DIVIDER`, horizontal rule (no fields) |
 | Badge | `BADGE|label|tone`, 1–32 byte label and tone (`neutral`, `success`, `warning`, `danger`) |
+| Tag | `TAG\|text\|size\|variant`; 1–32 visible ASCII bytes, size `sm/md/lg`, variant `neutral/info/success/warning/danger` |
+| TagBlock | `TAGS\|size\|text1\|...`; 1–5 labels of 1–32 visible ASCII bytes, size `sm/md/lg`, neutral styling |
+| Callout | `CALLOUT\|title\|variant\|description`; title 1–48 bytes, description 1–64 bytes, variant `info/warning/error/success/neutral`; plain text, no reactive dismissal |
+| CodeBlock | `CODE\|language\|line1\|...`; language 1–20 bytes, 1–5 lowercase hex fields of at most 96 bytes each (encoding at most 48 printable ASCII bytes per line), at least one non-blank line, record at most 510 bytes. Empty fields preserve empty lines; never executes code. Uses a monospace LVGL font when `LV_FONT_UNSCII_8` is enabled. |
 | Progress | `PROGRESS|label|value|max`, finite `value` in `0..max` and positive `max` |
 | Image | `IMAGE|alt|w|h|base64`, inline PNG (`alt` 1–64 bytes, `w`/`h` 1–240, base64 ≤ 4000 bytes / decoded ≤ 3000 bytes, record ≤ 4080 bytes); falls back to `alt` label if PNG decode fails |
 
-Fields are ASCII, bounded, not escaped, and cannot include newline or pipe.
+Fields are ASCII, bounded, not escaped, and cannot include newline or pipe. The
+`CODE` payload encodes its contents instead of embedding raw punctuation.
 An invalid active frame interrupts that generation without replacing the
 last accepted visual tree. It returns an error code, stable detail, and a
 1-based record line when available. A late frame from an old generation is

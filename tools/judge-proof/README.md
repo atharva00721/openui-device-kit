@@ -45,6 +45,11 @@ license. Re-running `verify.mjs` on that cache uses no network.
   outside printable ASCII, oversized/nested table cells, and unsupported negative or serialization tests.
   None of the 12 upstream Level 2 interaction fixture files is claimed.
   The JSON report lists counts, paths, outcomes, and exclusion reasons.
+- **Fixture-style Tag renders unchanged, separately from the audited count.**
+  The input of `grammar/010-roundtrip-tree` shows its heading, titled card,
+  body, and green `Tag("new", "green")` under all three chunking modes.
+  The case still requires tree serialization, which this renderer does not
+  implement. It remains excluded from the six counted cases.
 - **Same native result under whole, irregular, and one-character input.**
   Workbench, Focus, Overview, a read-only Text/Card/numbered list, and a
   separate Metric/Table example show matching final Frame V1 records, native widget trees and state,

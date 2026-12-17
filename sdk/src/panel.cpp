@@ -25,6 +25,9 @@ constexpr std::size_t max_image_png_bytes=3000;
 constexpr std::size_t max_image_b64_bytes=4000;
 constexpr std::size_t max_image_record_bytes=4080;
 constexpr unsigned max_image_dim=240;
+constexpr std::size_t max_code_line_bytes=48;
+constexpr std::size_t max_code_lines=5;
+constexpr std::size_t max_code_record_bytes=510;
 const lv_font_t* large_font() noexcept{
 #if LV_FONT_MONTSERRAT_28
   return &lv_font_montserrat_28;
@@ -39,11 +42,39 @@ const lv_font_t* medium_font() noexcept{
   return LV_FONT_DEFAULT;
 #endif
 }
+const lv_font_t* code_font() noexcept{
+#if LV_FONT_UNSCII_8
+  return &lv_font_unscii_8;
+#else
+  return LV_FONT_DEFAULT;
+#endif
+}
 bool ascii(std::string_view s){
   for(unsigned char c:s)if(c<32||c>126)return false;
   return true;
 }
 bool visible(std::string_view s){return s.find_first_not_of(' ')!=std::string_view::npos;}
+bool tag_size(std::string_view size){return size=="sm"||size=="md"||size=="lg";}
+bool tag_variant(std::string_view tone){
+  return tone=="neutral"||tone=="info"||tone=="success"||tone=="warning"||tone=="danger";
+}
+int hex_nybble(char c) noexcept{
+  if(c>='0'&&c<='9')return c-'0';
+  if(c>='a'&&c<='f')return c-'a'+10;
+  return -1;
+}
+bool code_line(std::string_view hex,std::string* output,bool& nonblank){
+  if(hex.size()>2*max_code_line_bytes||hex.size()%2)return false;
+  for(std::size_t i=0;i<hex.size();i+=2){
+    const int hi=hex_nybble(hex[i]),lo=hex_nybble(hex[i+1]);
+    if(hi<0||lo<0)return false;
+    const int byte=hi*16+lo;
+    if(byte<32||byte>126)return false;
+    if(byte!=32)nonblank=true;
+    if(output)output->push_back(static_cast<char>(byte));
+  }
+  return true;
+}
 bool identity(std::string_view id){
   if(id.empty()||id.size()>max_identity_bytes)return false;
   for(char c:id)if(!((c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')||c=='.'||c=='_'||c=='-'||c==':'))return false;
@@ -164,16 +195,21 @@ Result parse(FrameV1 frame, CheckedFrame& out){
     if(num>max_records)return fail("Too many records",Error::Limit);
     if(line.empty()||!ascii(line))return fail("Record must contain printable ASCII");
     const bool is_image=line.size()>=6&&line.substr(0,6)=="IMAGE|";
-    if(is_image){
+    const bool is_code=line.size()>=5&&line.substr(0,5)=="CODE|";
+    if(is_code){
+      if(line.size()>max_code_record_bytes)return fail("CODE record exceeds 510 bytes",Error::Limit);
+    }else if(is_image){
       if(line.size()>max_image_record_bytes)return fail("IMAGE record exceeds 4080 bytes",Error::Limit);
     }else if(line.size()>220){
       return fail("Record exceeds 220 bytes",Error::Limit);
     }
     Row f=split(line);
     for(std::size_t idx=0;idx<f.size();++idx){
-      const std::size_t field_limit=(is_image&&idx==4)?max_image_b64_bytes:max_identity_bytes;
+      const bool image_payload=is_image&&idx==4,code_payload=is_code&&idx>=2;
+      const std::size_t field_limit=image_payload?max_image_b64_bytes:code_payload?2*max_code_line_bytes:max_identity_bytes;
       if(f[idx].size()>field_limit)
-        return fail(is_image&&idx==4?"IMAGE payload exceeds 4000 bytes":"Field exceeds 64 bytes",Error::Limit);
+        return fail(image_payload?"IMAGE payload exceeds 4000 bytes":code_payload?
+          "CODE encoded line exceeds 96 bytes":"Field exceeds 64 bytes",Error::Limit);
     }
     if(num==1){
       if(f.size()!=2||f[0]!="BEGIN")return fail("Expected BEGIN|title");
@@ -236,6 +272,31 @@ Result parse(FrameV1 frame, CheckedFrame& out){
           (f[2]!="neutral"&&f[2]!="success"&&f[2]!="warning"&&f[2]!="danger"))
           return fail("BADGE needs a 1-32 byte label and tone (neutral, success, warning, danger)");
         y+=30;
+      }else if(f[0]=="TAG"){
+        if(f.size()!=4||f[1].size()>32||!tag_size(f[2])||!tag_variant(f[3]))
+          return fail("TAG needs 1-32 byte text, size sm/md/lg, and a supported variant");
+        y+=34;
+      }else if(f[0]=="TAGS"){
+        if(f.size()<3||f.size()>7||!tag_size(f[1]))
+          return fail("TAGS needs size sm/md/lg and 1-5 labels");
+        for(std::size_t i=2;i<f.size();i++){
+          if(f[i].size()>32||!visible(f[i]))return fail("TAGS labels need 1-32 visible bytes");
+        }
+        y+=34;
+      }else if(f[0]=="CALLOUT"){
+        if(f.size()!=4||f[1].size()>48||
+          (f[2]!="info"&&f[2]!="warning"&&f[2]!="error"&&f[2]!="success"&&f[2]!="neutral")||!visible(f[3]))
+          return fail("CALLOUT needs 1-48 byte title, supported variant, and 1-64 byte description");
+        y+=76;
+      }else if(f[0]=="CODE"){
+        if(f.size()<3||f.size()>2+max_code_lines||f[1].size()>20)
+          return fail("CODE needs 1-20 byte language and 1-5 encoded lines");
+        bool nonblank=false;
+        for(std::size_t i=2;i<f.size();i++){
+          if(!code_line(f[i],nullptr,nonblank))return fail("CODE lines need lowercase hex for printable ASCII");
+        }
+        if(!nonblank)return fail("CODE needs at least one non-blank source line");
+        y+=42+18*static_cast<int>(f.size()-2);
       }else if(f[0]=="PROGRESS"){
         double val=0,max_val=0;
         if(f.size()!=4||!decimal_value(f[2],val)||!decimal_value(f[3],max_val)||
@@ -477,6 +538,7 @@ static void text_width(lv_obj_t* o,int width){
 }
 static void badge_colors(const Theme& theme,const std::string& tone,unsigned& bg,unsigned& fg) noexcept{
   if(tone=="success"){bg=0x1f5c3a;fg=0xd6f5e3;}
+  else if(tone=="info"){bg=0x224b70;fg=0xdfedff;}
   else if(tone=="warning"){bg=0x6b4f15;fg=0xfef3c7;}
   else if(tone=="danger"){bg=0x7a2424;fg=0xfee2e2;}
   else {bg=theme.inactive;fg=theme.text;}
@@ -489,6 +551,52 @@ static void style_badge(lv_obj_t* o,unsigned bg,int max_w){
   lv_obj_set_style_pad_ver(o,3,0);
   lv_obj_set_style_max_width(o,max_w,0);
   lv_label_set_long_mode(o,LV_LABEL_LONG_DOT);
+}
+lv_obj_t* build_tag(lv_obj_t* parent,const std::string& text,const std::string& size,
+                    const std::string& tone,int max_w) const{
+  unsigned bg=0,fg=0;badge_colors(theme,tone,bg,fg);
+  auto* o=label(parent,text,0,0,fg);
+  style_badge(o,bg,max_w);
+  lv_obj_set_style_pad_hor(o,size=="sm"?6:size=="lg"?14:10,0);
+  lv_obj_set_style_pad_ver(o,size=="sm"?2:size=="lg"?5:3,0);
+  return o;
+}
+void build_tag_block(lv_obj_t* o,const Row& f) const{
+  flex(o,true,4);
+  for(std::size_t i=2;i<f.size();i++){
+    auto* tag=build_tag(o,f[i],f[1],"neutral",lv_pct(100));
+    child_width(tag,true);
+  }
+}
+void build_callout(lv_obj_t* o,const Row& f) const{
+  unsigned bg=0,fg=0;badge_colors(theme,f[2]=="error"?"danger":f[2],bg,fg);
+  lv_obj_set_style_bg_color(o,color(bg),0);
+  lv_obj_set_style_bg_opa(o,LV_OPA_COVER,0);
+  lv_obj_set_style_radius(o,theme.card_radius,0);
+  lv_obj_set_style_pad_all(o,9,0);
+  flex(o,false,3);
+  auto* title=label(o,f[1],0,0,fg,medium_font());
+  child_width(title,false);lv_label_set_long_mode(title,LV_LABEL_LONG_WRAP);
+  auto* body=label(o,f[3],0,0,fg);
+  child_width(body,false);lv_label_set_long_mode(body,LV_LABEL_LONG_WRAP);
+}
+void build_code(lv_obj_t* o,const Row& f) const{
+  lv_obj_set_style_bg_color(o,color(theme.card),0);
+  lv_obj_set_style_bg_opa(o,LV_OPA_COVER,0);
+  lv_obj_set_style_radius(o,theme.card_radius,0);
+  lv_obj_set_style_pad_all(o,9,0);
+  flex(o,false,6);
+  auto* language=label(o,f[1],0,0,theme.muted);
+  child_width(language,false);lv_label_set_long_mode(language,LV_LABEL_LONG_DOT);
+  std::string decoded;
+  bool nonblank=false;
+  for(std::size_t i=2;i<f.size();i++){
+    if(i>2)decoded+='\n';
+    code_line(f[i],&decoded,nonblank); // checked before installing the tree
+  }
+  auto* code=label(o,decoded,0,0,theme.text,code_font());
+  lv_obj_set_style_text_line_space(code,3,0);
+  child_width(code,false);lv_label_set_long_mode(code,LV_LABEL_LONG_WRAP);
 }
 void build_progress_bar(lv_obj_t* o,const Row& f,int x,int y,int w) const{
   const double val=std::strtod(f[2].c_str(),nullptr);
@@ -548,6 +656,13 @@ void composed(lv_obj_t* screen,bool has_groups,int scroll_y){
       unsigned bg=0,fg=0;badge_colors(theme,f[2],bg,fg);
       auto* o=label(p,f[1],0,0,fg);
       style_badge(o,bg,lv_pct(100));
+    }else if(f[0]=="TAG"&&f.size()==4){
+      build_tag(p,f[1],f[2],f[3],lv_pct(100));
+    }else if(f[0]=="TAGS"||f[0]=="CALLOUT"||f[0]=="CODE"){
+      auto* o=plain(p);child_width(o,row);lv_obj_set_height(o,LV_SIZE_CONTENT);
+      if(f[0]=="TAGS")build_tag_block(o,f);
+      else if(f[0]=="CALLOUT")build_callout(o,f);
+      else build_code(o,f);
     }else if(f[0]=="PROGRESS"&&f.size()==4){
       auto* o=plain(p);child_width(o,row);lv_obj_set_height(o,36);
       const double val=std::strtod(f[2].c_str(),nullptr);
@@ -684,6 +799,20 @@ void render(bool theme_only=false){
       auto* o=label(screen,f[1],22,y+2,fg);
       style_badge(o,bg,436);
       y+=30;
+    }else if((f[0]=="TAG"||f[0]=="TAGS")&&y+34<=H){
+      if(f[0]=="TAG"){
+        auto* tag=build_tag(screen,f[1],f[2],f[3],436);lv_obj_set_pos(tag,22,y+2);
+      }else{
+        auto* o=plain(screen);lv_obj_set_pos(o,22,y+2);lv_obj_set_size(o,436,LV_SIZE_CONTENT);
+        build_tag_block(o,f);
+      }
+      y+=34;
+    }else if(f[0]=="CALLOUT"&&y+76<=H){
+      auto* o=plain(screen);lv_obj_set_pos(o,22,y);lv_obj_set_size(o,436,LV_SIZE_CONTENT);
+      build_callout(o,f);y+=76;
+    }else if(f[0]=="CODE"&&y+42+18*static_cast<int>(f.size()-2)<=H){
+      auto* o=plain(screen);lv_obj_set_pos(o,22,y);lv_obj_set_size(o,436,LV_SIZE_CONTENT);
+      build_code(o,f);y+=42+18*static_cast<int>(f.size()-2);
     }else if(f[0]=="PROGRESS"&&f.size()==4&&y+44<H){
       auto* o=box(screen,22,y,436,40,theme.card,theme.card_radius);
       const double val=std::strtod(f[2].c_str(),nullptr);

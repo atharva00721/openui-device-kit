@@ -158,6 +158,36 @@ int main(){
   REQUIRE(panel.replace_read_only("components-bad",{"BEGIN|Bad\nPROGRESS|X|10|0\nEND|1\n"},c).code==Error::InvalidFrame);
   REQUIRE(c==prev_gen && panel.state().phase==Phase::Ready);
 
+  // New read-only records mount actual labels in both render paths.
+  for (const bool composed : {false,true}) {
+    const std::string snapshot=std::string("BEGIN|Release review\n")+
+      (composed?"COMPOSE\nGROUP|Stack|column|8|\n":"")+
+      "TAG|new|md|success\nTAGS|sm|confirmed|pending\nCALLOUT|Heads up|warning|Review rollout notes\n"
+      "CODE|sh|78207c2079||20206563686f20646f6e65\n"+(composed?"CLOSE\n":"")+"END|1\n";
+    REQUIRE(panel.replace_read_only("read-only-coverage",{snapshot},c));
+    lv_refr_now(display);
+    for(const char* text:{"new","confirmed","pending","Heads up","Review rollout notes","sh","x | y\n\n  echo done"}){
+      REQUIRE(has_label_text(parent,text));
+    }
+    REQUIRE(panel.state().phase==Phase::Ready && count_widgets(parent,&lv_button_class)==0);
+    prev_gen=c;
+    for (const char* rejected : {
+      "TAG|A|xl|neutral","TAG|A|md|purple","TAGS|sm","TAGS|sm|a|b|c|d|e|f","TAGS|sm| ",
+      "CALLOUT|Warning|bad|Body","CALLOUT|Warning|error| ",
+      "CODE|sh|7","CODE|sh|20","CODE|sh|gg","CODE|sh|10","CODE|sh|61|62|63|64|65|66"
+    }){
+      auto invalid=panel.replace_read_only("read-only-invalid",{
+        std::string("BEGIN|Rejected\n")+rejected+"\nEND|1\n"},c);
+      REQUIRE(invalid.code==Error::InvalidFrame && invalid.line==2);
+      REQUIRE(c==prev_gen && panel.state().phase==Phase::Ready);
+      REQUIRE(has_label_text(parent,"x | y\n\n  echo done"));
+    }
+    auto oversized_code=panel.replace_read_only("read-only-invalid",{
+      std::string("BEGIN|Rejected\nCODE|sh|")+std::string(98,'7')+"\nEND|1\n"},c);
+    REQUIRE(oversized_code.code==Error::Limit && oversized_code.line==2);
+    REQUIRE(c==prev_gen && has_label_text(parent,"Review rollout notes"));
+  }
+
   // Valid IMAGE line in composed and flat frames, decode failure fallback, and oversized/malformed preservation.
   const std::string sample_png_b64=
     "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAANklEQVR4nGOofXX8PyWYAUTIaJjDsYlbJApGlkOXH0QGEKsBXX44GTDwsTDwBgx8LFBsACUYAG84AcNwyhc7AAAAAElFTkSuQmCC";

@@ -240,6 +240,29 @@ for(const name of cases) {
 }
 
 const demo={};
+
+// The pinned grammar case requires tree serialization (which this renderer
+// does not provide). Its exact input is still useful as a separate rendering
+// proof: no source projection, no extra conformance pass, no action claimed.
+const tagFixturePath='grammar/010-roundtrip-tree/input.oui';
+const tagSource=read(join(fixtureDir,tagFixturePath));
+const tagStreams=[];
+for(const mode of Object.keys(modes))tagStreams.push(await frames(tagSource,mode));
+assert.equal(new Set(tagStreams.map(s=>s.at(-1))).size,1);
+assert.match(tagStreams[0].at(-1),/^TAG\|new\|md\|success$/m);
+const tagReports=probe(tagStreams.map(s=>['START\n',...s]));
+stable(tagReports);
+for(const label of ['Title','Details','Body','new'])assert.ok(tagReports[0].tree.includes(' '+q(label)));
+assert.equal(tagReports[0].state,'STATE 2 -1 -1 0');
+assert.doesNotMatch(tagReports[0].tree,/^NODE .*? (?:slider|button) /m);
+demo.fixtureTagRendering={
+  source:tagFixturePath,
+  countsTowardPinnedFixtures:false,
+  reason:'Input renders unchanged; tree serialization is not implemented',
+  tree:sha(tagReports[0].tree),pixels:tagReports[0].framebuffer,
+  acceptedSnapshots:Object.fromEntries(Object.keys(modes).map((mode,i)=>[mode,tagStreams[i].length]))
+};
+
 const tableMetrics=[
  'root = Stack([metric, readings])',
  'metric = Metric("Available capacity", 12.5)',

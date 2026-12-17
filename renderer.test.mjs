@@ -252,3 +252,66 @@ test('streaming partial Image lines never render partial data or crash',()=>{
   }
   assert.match(parsePanel(panelDoc,true),/IMAGE\|Badge\|32\|32\|/);
 });
+
+
+test('fixture and React tags, callout, and source code produce bounded read-only records', () => {
+  const source = [
+    'fixture = Tag("new", "green")',
+    'react = Tag("Shipping", null, "lg", "info")',
+    'tags = TagBlock(["one", "two", "three"], "sm")',
+    'notice = Callout("warning", "Before you deploy", "Check the build")',
+    'code = CodeBlock("sh", "x | y\\n\\n  echo done")',
+  ].join('\n');
+  const records = [
+    'TAG|new|md|success',
+    'TAG|Shipping|lg|info',
+    'TAGS|sm|one|two|three',
+    'CALLOUT|Before you deploy|warning|Check the build',
+    'CODE|sh|78207c2079||20206563686f20646f6e65',
+  ];
+  for (const root of [
+    'Stack([fixture, react, tags, notice, code])',
+    'Card([fixture, react, tags, notice, code])',
+    'Panel("Build", [fixture, react, tags, notice, code])',
+  ]) {
+    const program = 'root = '+root+'\n'+source;
+    const parser = decoder();
+    const stream = [];
+    for (let n=1;n<=program.length;n++) {
+      const frame=parser(program.slice(0,n),false);
+      if(frame)stream.push(frame);
+    }
+    const expected=decoder()(program,true);
+    assert.equal(parser(program,true),expected);
+    assert.ok(stream.some(frame=>frame.includes(records[0])&&!frame.includes('CODE|')));
+    assert.doesNotMatch(expected,/^APPLY\|/m);
+    for(const record of records)assert.ok(expected.includes(record+'\n'),record);
+  }
+});
+
+test('read-only additions reject unsupported styles, dynamic visibility, and excess input', () => {
+  const cases = [
+    ['Tag("ok", "purple")', /Tag color/],
+    ['Tag("ok", "red", "lg")', /Tag color/],
+    ['Tag("ok", null, "xl")', /Tag/],
+    ['Tag("bad|text")', /Tag text/],
+    ['TagBlock([])', /TagBlock tags/],
+    ['TagBlock(["one","two","three","four","five","six"])', /TagBlock tags/],
+    ['TagBlock(["'+ 'x'.repeat(33)+'"])', /TagBlock tags\[0\]/],
+    ['Callout("warning", "Watch", "Observe", true)', /Callout visible/],
+    ['Callout("purple", "Watch", "Observe")', /Callout/],
+    ['Callout("error", "Watch", "bad|value")', /Callout description/],
+    ['CodeBlock("sh", "   ")', /CodeBlock codeString/],
+    ['CodeBlock("sh", "'+ 'x'.repeat(49)+'")', /CodeBlock codeString/],
+    ['CodeBlock("sh", "a\\nb\\nc\\nd\\ne\\nf")', /CodeBlock codeString/],
+    ['CodeBlock("sh", "a\\tb")', /CodeBlock codeString/],
+  ];
+  for(const [widget,expected] of cases){
+    for(const root of ['Stack([w])','Panel("Static", [w])']){
+      assert.throws(()=>decoder()('root = '+root+'\nw = '+widget,true),expected,widget);
+    }
+  }
+  const max=decoder()('root = Stack([CodeBlock("'+ 'x'.repeat(20)+'", "'+
+    Array.from({length:5},()=> 'x'.repeat(48)).join('\\n')+'")])',true);
+  assert.equal(max.split('\n').find(s=>s.startsWith('CODE|')).length,510);
+});
