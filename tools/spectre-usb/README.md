@@ -1,8 +1,8 @@
-# Spectre USB host
+# USB host · OpenUI Device Kit
 
-A local Node.js host for the branch's ESP32-S3 headless LVGL demo. The host runs the official OpenUI parser; the board receives only validated Frame V1 snapshots and draws into its own framebuffer. The host does not configure a panel, flash hardware, open a serial port automatically, call a model, or write to GitHub.
+A local Node.js host for the toolkit's ESP32-S3 headless LVGL demo. The host runs the official OpenUI parser; the board receives only validated Frame V1 snapshots and draws into its own framebuffer. The host does not configure a panel, flash hardware, open a serial port automatically, call a model, or write to GitHub.
 
-## Run from this branch
+## Run from the checkout
 
 Use Node 22+ and npm. From the repository root:
 
@@ -34,7 +34,7 @@ The JSON output includes framebuffer paint counts and the ESP-IDF heap measureme
 npm run demo --prefix tools/spectre-usb -- --port "$PORT" --public-ci
 ```
 
-This optional offline replay feeds two observed public GitHub Actions receipts into different read-only frames. LVGL's `Validate pkg-config and CMake config` workflow failed on [run 3051](https://github.com/lvgl/lvgl/actions/runs/49826506098) and a later run on the same `master` branch [passed at run 3052](https://github.com/lvgl/lvgl/actions/runs/49832892132). These are separate runs, not an automatic rerun or evidence Spectre fixed the failure. The host prints exact links without fetching accounts, posting, approving, or rerunning anything.
+This optional offline replay feeds two observed public GitHub Actions receipts into different read-only frames. LVGL's `Validate pkg-config and CMake config` workflow failed on [run 3051](https://github.com/lvgl/lvgl/actions/runs/49826506098) and a later run on the same `master` branch [passed at run 3052](https://github.com/lvgl/lvgl/actions/runs/49832892132). These are separate runs, not an automatic rerun or evidence the toolkit fixed the failure. The host prints exact links without fetching accounts, posting, approving, or rerunning anything.
 
 ## USB framing (protocol 1)
 

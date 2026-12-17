@@ -102,7 +102,7 @@ async function play(){
   view.mode='Replay complete';
 }
 const html=`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Spectre Panel | Native LVGL Renderer</title>
+<title>OpenUI Device Kit | Native LVGL Renderer</title>
 <style>
 *{box-sizing:border-box}body{min-height:100vh;display:grid;place-items:center;margin:0;background:#0b111b;color:#eaf2f8;font:16px system-ui}
 main{padding:25px;width:min(100vw,560px)}h1{font-size:38px;letter-spacing:-1.8px;margin:4px 0}
@@ -111,7 +111,7 @@ canvas{display:block;width:100%;height:auto;touch-action:${setupPreview?'pan-y':
 button{margin-top:16px;background:#7deac7;color:#101723;border:0;border-radius:9px;padding:10px 16px;font:inherit;font-weight:700;cursor:pointer}
 button:disabled{opacity:.5;cursor:wait}output{margin-left:12px;color:#acbfd4}
 details{margin-top:16px;color:#acbfd4}summary{cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#7deac7;font-size:13px}
-</style><main><small>${setupPreview?'OPENUI RENDERER / LOCAL PREVIEW':'OPENUI RENDERER / LIVE SIMULATOR'}</small><h1>Spectre Panel</h1>
+</style><main><small>${setupPreview?'OPENUI RENDERER / LOCAL PREVIEW':'OPENUI RENDERER / LIVE SIMULATOR'}</small><h1>OpenUI Device Kit</h1>
 <p>${setupPreview?'This is your validated OpenUI layout rendered by native LVGL. Preview only; no board or model connection and no external network request.':fault?'Move the slider now. This local stream will cut out. Retry when it fails: the incoming default is 15%, but your edit wins.':'Move the slider before the chart appears. Then apply it. The canvas displays LVGL pixels; the panel is not HTML.'}</p>
 <canvas width="${previewWidth}" height="${previewHeight}" aria-label="Native LVGL simulator display"></canvas>
 <button type="button" ${setupPreview?'hidden':''} disabled>Replay stream</button><output aria-live="polite"></output>
