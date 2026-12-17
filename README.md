@@ -1,107 +1,46 @@
-# OpenUI Device Kit
+# OpenUI Device Kit · Native LVGL renderer
 
-An independent toolkit built on OpenUI Lang and LVGL.
+Stream OpenUI Lang into native LVGL widgets. This independent renderer uses the official OpenUI streaming parser, a C++17 LVGL 9.4 renderer, and a browser viewer for the native RGB565 framebuffer. The browser forwards input; it does not mirror the widgets in HTML.
 
-The reusable C++17 SDK (v0.1.0) turns validated layout snapshots into native
-widgets. Embed it in your display host with the versioned CMake target
-`Spectre::Panel`. The host provides input, ticks
-and frame data; the library renders native widgets and emits typed local
-action events. It does not require Desk, Node.js, the browser, or a model.
+## Run the Renderer entry
 
-**[Install and embed the SDK](sdk/)** · **[Public API and V1 wire format](sdk/CONTRACT.md)** ·
-**[Independent pump sensor example](sdk/examples/sensor/)**
-
-**[Local device setup](tools/spectre-setup/)** generates a BME280 sample layout,
-validates it, and previews it in native LVGL before any USB connection. Confirmed
-read-only sends require an explicitly selected atomic-capable reference target.
-
-## Spectre Desk: Needs me
-
-**Needs me** is a downstream example powered by the same SDK in WebAssembly.
-It shows what needs a decision, what is blocked on CI, and what finished. Each
-fresh item opens its exact source context. Duplicate events are ignored, and
-stale items move out of the actionable queue.
-
-To try the browser example locally, use Node.js 22+, npm, Git, GNU Make, Python 3 with
-pip, and curl. From the repository root:
-
-```sh
-make deps
-bash web/build.sh
-python3 -m http.server -b 127.0.0.1 -d web/site 4174
-```
-
-Open **[http://127.0.0.1:4174/attention/](http://127.0.0.1:4174/attention/)**.
-The browser uses a synthetic feed. It does not connect to a GitHub account,
-poll a repository, approve decisions, or rerun workflows. **Test the sample
-feed** demonstrates duplicate, stale, and refreshed events. The
-[local display lab](http://127.0.0.1:4174/) still includes the editable OpenUI
-playground and interrupted-stream drill.
-
-For real **public** GitHub Actions data, run the optional local read-only CLI
-from the repository root:
-
-```sh
-node web/attention/github-cli.mjs lvgl/lvgl
-```
-
-It makes one unauthenticated GET and prints the same queue lanes and canonical
-run links. It does not populate the browser demo. See the
-[Needs me guide](web/ATTENTION.md) for details.
-
-The [existing production demo](https://spectre-panel.vercel.app/) and
-[58-second recovery recording](https://spectre-panel.vercel.app/demo.mp4)
-may lag the source here. The recovery recording shows an earlier version of
-the display lab. For the current Needs me example, use the local instructions above.
-
-## Try the failure drill (no key)
-
-Use Node.js 22+, npm, Git, make, and a C/C++17 toolchain. Tested on Linux.
+From the repository root on Linux, use Node.js 22+, npm, Git, GNU Make, a C compiler, and a C++17 compiler. Install needs network access; both demos run locally without a model, account, or API key.
 
 ```sh
 npm ci --ignore-scripts
-make deps
-make -j4
+make deps && make -j4
+npm start -- examples/ship-it.oui
+```
+
+Open [127.0.0.1:4173](http://127.0.0.1:4173/). This streams the [Renderer track’s starter document](https://www.burnthechat.com/#renderer) unchanged into LVGL: the **All green** heading, **Tests / 188** stat, and the native **Ship it** button. The button is disabled because the source declares no action.
+
+Stop the first server with Ctrl+C, then run the interruptible control example on the same local URL:
+
+```sh
 npm start -- --fault-demo
 ```
 
-Open http://127.0.0.1:4173. The drill begins when the viewer connects.
+1. Click **Start stream**. Move the native slider from **42%** to **70%** while the UI is arriving.
+2. Click **Cut stream** before the chart appears. The response closes before its final marker; **Apply** stays locked and nothing is committed.
+3. Click **Retry stream**. The same control arrives with a new **15%** default, but your **70%** edit survives.
+4. Click **Apply** once after completion. The process prints `APPLIED 70` for that local event. No API or hardware command is sent.
 
-1. Move the slider from **42%** to **70%** before the chart arrives.
-2. The local SSE stream cuts out. Look for **STREAM FAILED**. Apply is locked.
-3. Click **Retry locally**. Expand **OpenUI source**: the retry suggests **15%**.
-   The touched slider still shows **70%** because it has the same component ID.
-4. Click **Apply to simulator**. The terminal prints `APPLIED 70` once for
-   that click. **Restart drill** clears local state and repeats the interruption.
+## What renders natively
 
-The first cut is intentional. Both attempts use the same SSE decoder as live mode.
-Nothing is sent to an external provider in the drill.
+| Supported OpenUI input | LVGL output and scope |
+| --- | --- |
+| `Stack`, `Card`, `CardHeader`, `Text`, `TextContent` | Flex containers and labels. Supports row/column layout, bounded nesting, and a subset of styles. `Card` also works as the root in the starter sample. |
+| `Stat`, `Metric`, `Readout` | Native label-based numeric readouts; `Stat` accepts finite numbers or numeric strings. |
+| `ListBlock`, `ListItem` | Native groups and labels; numbered text entries with optional subtitles, no images or actions. |
+| `Table`, `Col` | Native groups and labels for a bounded scalar table, not an LVGL table widget. Complete validated tables only. |
+| `History` | Native bar chart for 1–18 samples. |
+| `Level`, `Buttons`, `Button`, `Apply` | One native slider and a single local Apply action per document. A canonical button with no action is visibly disabled. Only the supported local `@ApplyLevel()` action can commit. |
 
-## Other modes
+This is a **bounded OpenUI subset**, not a general renderer for all stock components. It does not support arbitrary forms, reactive state, queries, mutations, external tool actions, or full styling. The demo uses one 480 × 360 software display with printable ASCII; no connected screen, sensor, physical ESP32 execution, or on-device latency is claimed.
 
-- `npm start`: deterministic, uninterrupted replay. Drag before the chart arrives.
-- `npm start -- path/to/panel.openui`: replay your own OpenUI Lang file.
-- `npm start -- --live "Make a greenhouse humidity panel"`: generate once
-  using an explicitly configured OpenAI-compatible Chat Completions endpoint.
+## Reproduce the evidence
 
-For live mode, set the following in your terminal. Example for
-[Nebius Token Factory](https://docs.tokenfactory.nebius.com/quickstart):
-
-```sh
-export SPECTRE_BASE_URL=https://api.tokenfactory.nebius.com/v1
-export SPECTRE_MODEL='your-streaming-text-model-id'
-export SPECTRE_API_KEY="$NEBIUS_API_KEY"
-npm start -- --live "Make a greenhouse humidity panel"
-```
-
-Choose a model available in your account, with `NEBIUS_API_KEY` already set.
-For a local model, use a loopback API base URL and omit the key if not required.
-Do not commit credentials. Starting live mode sends the prompt and component
-instructions to your provider and may cost money. **Retry generation** sends
-a new request; **Replay stream** reuses the successful result without a request.
-There are no automatic retries. The browser listens only on loopback.
-
-## Verify
+The [native subset audit](tools/judge-proof/) is pinned to an upstream OpenUI fixture revision. It matches **6 unchanged upstream programs** and explicitly excludes **53 of the 59** inventory cases; it does **not** claim the 12 Level 2 interaction fixtures or full conformance. The contest’s starter document is separate: it produced **5 native snapshots** in each of the three chunking modes, with **0 callbacks** on the disabled button. It is not an extra upstream pass. The audit compares the actual native widget tree, state, and framebuffer across whole, irregular, and one-character input for the covered examples.
 
 ```sh
 npm test
@@ -109,29 +48,10 @@ node native-smoke.mjs
 node native-live.mjs
 ```
 
-- Parser and mock SSE tests cover invalid layouts, truncated streams, malformed
-  events, token limits, unresolved references and missing stop markers.
-- The native smoke test drives LVGL itself, including a drag that continues from
-  70% to 90% through two incoming snapshots without lifting the pointer.
-- The integration test launches the actual CLI and a mock provider on loopback.
-  It clicks through the HTTP bridge, verifies no early or failed-stream commit,
-  retries over a new default, confirms one local commit, and counts requests.
+On a clean stream, the official parser progressively supplies supported snapshots; the C++ host mounts LVGL objects as data arrives. During a drag the renderer queues the latest layout until release. A dropped stream cannot unlock Apply. A retry preserves an edited value only for the same document and control ID in this process. Each deliberate click after a successful stream is a separate local event, not a general exactly-once action guarantee.
 
-## How it works and limits
+## Embed, explore, and build on it
 
-OpenUI Lang → official `@openuidev/lang-core` streaming parser → panel records
-→ native LVGL widgets → RGB565 framebuffer. During a drag the renderer queues
-the latest layout until release, so rebuilding widgets cannot steal the pointer.
-On failure, Apply stays locked. A retry retains touched values by component ID
-within this process; assigning a different ID starts a new control. Replay resets
-edits. Each deliberate click after completion is a separate local action.
-
-The live adapter processes complete statements as they arrive. It expects
-text-only Chat Completions SSE with `finish_reason: "stop"`, then `[DONE]`,
-and a valid final panel before arming Apply. Output is bounded to 8,192
-characters and 90 seconds. Only mock SSE and local replay were tested, not
-a hosted model.
-
-The [composition guide](COMPOSITION.md) lists the Panel and Stack subsets,
-including nested native Card layouts and a local Apply action. The SDK is not
-a device driver or general OpenUI action runtime. See [platform verification](sdk/README.md#compatibility).
+- **[Install the C++ SDK](sdk/)** · **[Public API and frame contract](sdk/CONTRACT.md)** · **[Independent Pump Bench example](sdk/examples/sensor/)**. Your host supplies display, input, and ticks; link `Spectre::Panel`. The C++ library draws validated frames and does not require Node.js, the browser, or a model itself.
+- **[Compose your own layout](COMPOSITION.md)** or pass a supported file to `npm start -- path/to/layout.oui`. The supported desktop live provider mode is opt-in: `npm start -- --live "Make a greenhouse humidity panel"` with explicitly configured `SPECTRE_BASE_URL`, `SPECTRE_MODEL`, and any required `SPECTRE_API_KEY`. It uses OpenAI-compatible text SSE, can make billable calls, and is not used by either demo. The integration check uses a mock provider.
+- **[Browser lab](https://spectre-panel.vercel.app/examples/recovery/)** · **[Device setup guide](https://spectre-panel.vercel.app/docs/)**. The hosted playground and earlier walkthrough may lag this source. Full-project examples, CI and sensor tools are separate from this renderer quickstart. A simulator or device preflight is not physical hardware verification.

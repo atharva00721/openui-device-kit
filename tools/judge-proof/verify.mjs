@@ -282,6 +282,37 @@ for (const [name,source] of Object.entries({...layoutPrograms,canonicalReadOnly:
     tree:sha(r[0].tree),pixels:r[0].framebuffer,mode:Object.fromEntries(Object.entries(inputs)
       .map(([mode,v])=>[mode,{acceptedSnapshots:v.stream.length}]))};
 }
+// The four-line website example is not one of the 59 pinned spec cases.
+const shipIt=read(join(repo,'examples/ship-it.oui'));
+const shipEarly=shipIt.trimEnd().split('\n').slice(0,3).join('\n')+'\n';
+const shipPartial=[];
+await assert.rejects(()=>renderSSE(response(shipEarly,'character',false),f=>shipPartial.push(f)),/without \[DONE\]/);
+assert.ok(shipPartial.length>1);
+assert.ok(shipPartial.every(f=>f.endsWith('END|0\n')&&!f.includes('INERT|')&&!f.includes('APPLY|')));
+const [shipReceiving]=probe([['START\n',...shipPartial]]);
+assert.equal(shipReceiving.state,'STATE 1 -1 -1 0');
+for(const label of ['All green','Tests','188'])assert.ok(shipReceiving.tree.includes(' '+q(label)));
+assert.doesNotMatch(shipReceiving.tree,/^NODE .*? button /m);
+
+const shipStreams=[];
+for(const mode of Object.keys(modes))shipStreams.push(await frames(shipIt,mode));
+assert.equal(new Set(shipStreams.map(s=>s.at(-1))).size,1);
+const shipReports=probe(shipStreams.map(s=>['START\n',...s,'CLICK_DISABLED\n']));
+stable(shipReports);
+for(const label of ['All green','Tests','188','Ship it'])assert.ok(shipReports[0].tree.includes(' '+q(label)));
+assert.equal(shipReports[0].state,'STATE 2 -1 -1 0');
+assert.match(shipReports[0].tree,/^NODE \d+ button -?\d+ -?\d+ -?\d+ -?\d+ 1 1$/m);
+assert.notEqual(shipReports[0].framebuffer,shipReceiving.framebuffer);
+for(const widget of ['Form([Text("No")])','Image("https://example.com/no.png", "No")']){
+  await assert.rejects(()=>frames('root = Card([x])\nx = '+widget+'\n','irregular'),/invalid|incomplete|Unsupported/i);
+}
+demo.publishedRendererSample={
+  source:'examples/ship-it.oui',exactPublishedSnippet:true,countsTowardPinnedFixtures:false,
+  nativeHeadingAndMetricBeforeButton:true,disabledNativeButtonClickEvents:0,
+  sourceBytes:Buffer.byteLength(shipIt),pixels:shipReports[0].framebuffer,
+  nativeNodes:shipReports[0].tree.split('\n').length,
+  acceptedSnapshots:Object.fromEntries(Object.keys(modes).map((mode,i)=>[mode,shipStreams[i].length]))
+};
 const compactFrames=await frames(tableMetrics,'character');
 const compactStream=['START\n',...compactFrames];
 const [compactBefore,compactAfter]=probe([compactStream,[...compactStream,'SCROLL_END\n']],true);
