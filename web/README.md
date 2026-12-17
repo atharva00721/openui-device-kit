@@ -1,8 +1,8 @@
 # Browser playground
 
-[Open Spectre Panel](https://spectre-panel.vercel.app/) · [Watch the 58-second recovery walkthrough](https://spectre-panel.vercel.app/demo.mp4)
+[Try the OpenUI Device Kit playground](https://spectre-panel.vercel.app/) · [Watch the 58-second recovery walkthrough](https://spectre-panel.vercel.app/demo.mp4)
 
-The WebAssembly simulator compiles the reusable Spectre Panel SDK and paints its 480 × 360 RGB565 framebuffer from LVGL 9.4. JavaScript forwards input and provides keyboard alternatives using the real widgets' coordinates. The chart, slider, panels and buttons on the display are LVGL objects.
+The WebAssembly simulator compiles the reusable C++ SDK and paints its 480 × 360 RGB565 framebuffer from LVGL 9.4. JavaScript forwards input and provides keyboard alternatives using the real widgets' coordinates. The chart, slider, panels and buttons on the display are LVGL objects.
 
 ## Try the display
 
