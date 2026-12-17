@@ -26,8 +26,23 @@ const direction=z.enum(['row','column','col']).optional();
 const gap=z.enum(['none','xs','s','m','l','xl']).optional();
 const stackProps={children,direction,gap};
 const stack=widget('Stack','Lay out children in a row or column',stackProps);
-const card=widget('Card','A grouped section with a native LVGL background',{
-  children,variant:z.string().nullish(),direction,gap
+// Card(children, variant, direction, gap) is the existing library signature.
+// The official v1 fixture library also defines a static Card(title, children).
+// Accept the two positional shapes here; compose validates their pairings.
+const card=widget('Card','A grouped section or a read-only titled fixture card',{
+  children:z.union([children,z.string()]),
+  variant:z.union([z.string(),children]).nullish(),direction,gap
+});
+const fixtureText=widget('Text','Read-only fixture text with a body or heading variant',{
+  text:z.string(),variant:z.enum(['body','heading']).optional()
+});
+const listBlock=widget('ListBlock','Read-only numbered ListItem widgets',{
+  items:children,variant:z.enum(['number','image']).optional(),size:z.enum(['default','small']).optional()
+});
+const listItem=widget('ListItem','Read-only numbered item; images and actions are not supported',{
+  title:z.string(),subtitle:z.string().optional(),
+  image:z.object({src:z.string(),alt:z.string()}).optional(),
+  actionLabel:z.string().optional(),action:action().optional()
 });
 const text=widget('TextContent','A text label or heading',{text:z.string(),size:z.string().nullish()});
 const buttons=widget('Buttons','A group of buttons',{buttons:children,direction});
@@ -36,7 +51,7 @@ const compatButton=widget('Button','Button with an optional local simulator acti
 });
 const applyLevel=defineAction({name:'ApplyLevel',description:'Commit the current simulator level only',params:z.object({})});
 export const stackLibrary=createLibrary({
-  id:'spectre-lvgl-stack',root:'Stack',components:[stack,card,text,buttons,compatButton,readout,spark,slider,button],
+  id:'spectre-lvgl-stack',root:'Stack',components:[stack,card,text,fixtureText,listBlock,listItem,buttons,compatButton,readout,spark,slider,button],
   actions:[applyLevel]
 });
 
@@ -91,7 +106,8 @@ function validateLayout(title,nodes){
   if(height>360)throw Error('Panel exceeds the 480x360 display');
 }
 const groupGap={none:0,xs:4,s:6,m:10,l:14,xl:18};
-const sizeMap={small:0,'small-heavy':0,medium:0,'medium-heavy':1,large:1,'large-heavy':2};
+const sizeMap={default:0,small:0,'small-heavy':0,medium:0,'medium-heavy':1,large:1,'large-heavy':2};
+const cardVariants={default:'default',outline:'outline',ghost:'ghost',card:'default',sunk:'outline',clear:'ghost'};
 const buttonVariants=new Set(['primary','secondary','tertiary','outline','ghost']);
 const modelAction=n=>n?.k==='Comp'&&n.name==='ApplyLevel'&&n.fn===true&&n.args?.length===0;
 
@@ -99,22 +115,74 @@ function compose(root,done){
   let count=0,levels=0,applies=0,leaves=0;
   const records=[];
   const require=(test,message)=>{if(!test)throw Error(message);};
-  function walk(n,depth,buttonsOnly=false){
+  const staticText=(value,limit=64)=>{
+    require(typeof value==='string'&&value.length<=limit&&value.trim()&&safe(value)===value,
+      'Use nonempty ASCII text without pipe separators');
+    return value;
+  };
+  const countNode=(depth)=>require(depth<=5&&++count<=30,'Layout exceeds 5 levels or 30 widgets');
+  function walk(n,depth,buttonsOnly=false,readOnly=false){
     if(n?.type!=='element'||n.partial){
       if(done)throw Error('Unsupported or incomplete LVGL component');
       return;
     }
-    require(depth<=5&&++count<=30,'Layout exceeds 5 levels or 30 widgets');
+    countNode(depth);
     const v=n.props;
     if(buttonsOnly)require(['Apply','Button'].includes(n.typeName),'Buttons may only contain buttons');
     switch(n.typeName){
+      case 'ListBlock': {
+        require(!n.hasDynamicProps,'Reactive lists are not supported');
+        require(!v.variant||v.variant==='number','Only numbered, read-only lists are supported');
+        require(Array.isArray(v.items)&&v.items.length<=6,'Use a list of 1 to 6 items');
+        if(done)require(v.items.length>0,'Use a list of 1 to 6 items');
+        records.push('GROUP|Stack|column|'+(v.size==='small'?4:6)+'|');
+        let idx=0;
+        for(const item of v.items){
+          if(item?.type!=='element'||item.partial){
+            if(done)throw Error('Expected a valid ListItem');
+            continue;
+          }
+          require(item.typeName==='ListItem'&&!item.hasDynamicProps,'Use only static ListItem widgets in a list');
+          const p=item.props;
+          require(p.image==null&&p.actionLabel==null&&p.action==null,'List images and actions are not supported');
+          const prefix=String(++idx)+'. ';
+          countNode(depth+1);
+          records.push('GROUP|Card|column|4|ghost');
+          countNode(depth+2);
+          records.push('TEXT|'+prefix+staticText(p.title,64-prefix.length)+'|1');
+          leaves++;
+          if(p.subtitle!=null){
+            countNode(depth+2);
+            records.push('TEXT|'+staticText(p.subtitle)+'|0');
+            leaves++;
+          }
+          records.push('CLOSE');
+        }
+        records.push('CLOSE');
+        return;
+      }
+      case 'ListItem': throw Error('A ListItem must be inside ListBlock');
       case 'Stack': case 'Card': case 'Buttons': {
+        if(n.typeName==='Card'&&typeof v.children==='string'){
+          require(!n.hasDynamicProps,'Reactive cards are not supported');
+          require(Array.isArray(v.variant)&&v.direction==null&&v.gap==null,
+            'Titled Card takes only a title and children');
+          if(done)require(v.variant.length>0,'Empty titled Card');
+          records.push('GROUP|Card|column|8|outline');
+          countNode(depth+1);
+          records.push('TEXT|'+staticText(v.children)+'|1');
+          leaves++;
+          for(const child of v.variant)walk(child,depth+1,false,true);
+          records.push('CLOSE');
+          return;
+        }
         const children=n.typeName==='Buttons'?v.buttons:v.children;
         require(Array.isArray(children),'Expected layout children');
         if(done)require(children.length>0,'Empty layout group');
-        if(n.typeName==='Card')require(!v.variant||['default','outline','ghost'].includes(v.variant),'Unsupported Card variant');
-        records.push('GROUP|'+n.typeName+'|'+(v.direction==='row'?'row':'column')+'|'+(groupGap[v.gap]??8)+'|'+(v.variant??''));
-        for(const c of children)walk(c,depth+1,n.typeName==='Buttons');
+        const variant=n.typeName==='Card'&&v.variant!=null?v.variant:'';
+        require(variant===''||(typeof variant==='string'&&Object.hasOwn(cardVariants,variant)),'Unsupported Card variant');
+        records.push('GROUP|'+n.typeName+'|'+(v.direction==='row'?'row':'column')+'|'+(groupGap[v.gap]??8)+'|'+(cardVariants[variant]??''));
+        for(const c of children)walk(c,depth+1,n.typeName==='Buttons',readOnly);
         records.push('CLOSE');
         return;
       }
@@ -122,7 +190,7 @@ function compose(root,done){
         if(v.variant!=null)require(buttonVariants.has(v.variant),'Unsupported Button variant');
         require(!v.type||v.type==='button','Only ordinary Button type is supported');
         require(!v.size||['s','m','l','sm','md','lg'].includes(v.size),'Unsupported Button size');
-        require(!v.action||modelAction(v.action),'Only the local @ApplyLevel() action is supported');
+        require(!v.action||(!readOnly&&modelAction(v.action)),'Only the local @ApplyLevel() action is supported in interactive panels');
         require(safe(v.label).trim(),'Empty button label');
         if(v.action){applies++;records.push('APPLY|'+safe(v.label));}
         else records.push('INERT|'+safe(v.label));
@@ -131,6 +199,9 @@ function compose(root,done){
       default: {
         require(!n.hasDynamicProps,'Reactive bindings are not supported');
         switch(n.typeName){
+          case 'Text':
+            records.push('TEXT|'+staticText(v.text)+'|'+(v.variant==='heading'?1:0));
+            break;
           case 'TextContent':
             require(safe(v.text).trim(),'Empty text');
             require(!v.size||Object.hasOwn(sizeMap,v.size),'Unsupported TextContent size');
@@ -138,6 +209,7 @@ function compose(root,done){
             break;
           case 'Readout': case 'History': case 'Level': case 'Apply':
             require(safe(v.label).trim(),'Empty widget label');
+            require(!readOnly||!(n.typeName==='Level'||n.typeName==='Apply'),'Titled Cards are read-only');
             if(n.typeName==='History')require(v.values?.length>0&&v.values.length<=18,'History requires 1 to 18 samples');
             if(n.typeName==='Level')levels++;
             if(n.typeName==='Apply')applies++;
