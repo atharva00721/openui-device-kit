@@ -24,9 +24,9 @@ for (const [path, object] of Object.entries(catalog.files)) {
   assert.equal(sha(Buffer.concat([Buffer.from('blob '+b.length+'\0'),b]),'sha1'),object,path);
 }
 assert.equal(process.versions.node.split('.')[0]>=22,true,'Requires Node 22+');
-const {createStreamingParser}=await import(pathToFileURL(join(repo,'node_modules/@openuidev/lang-core/dist/index.mjs')));
+const {createStreamingParser,evaluateElementProps}=await import(pathToFileURL(join(repo,'node_modules/@openuidev/lang-core/dist/index.mjs')));
 const {renderSSE}=await import(pathToFileURL(join(repo,'live.mjs')));
-const {layoutPrograms}=await import(pathToFileURL(join(repo,'renderer.mjs')));
+const {layoutPrograms,stackLibrary}=await import(pathToFileURL(join(repo,'renderer.mjs')));
 const spec=json(join(fixtureDir,'library.json'));
 const cases=Object.keys(catalog.files).filter(p=>/\/(expected|validation)\.json$/.test(p))
   .map(dirname).map(p=>p.replace('spec/fixtures/1.0/','')).sort();
@@ -56,9 +56,9 @@ async function frames(source,mode) {
   assert.ok(arr.slice(0,-1).every(f=>f.endsWith('END|0\n')));
   return arr;
 }
-function probe(batch) {
+function probe(batch,compact=false) {
   const instructions=batch.map(stream=>stream.join('')+'REPORT\n').join('');
-  const run=spawnSync(host,[],{input:instructions,encoding:'utf8',timeout:40000,maxBuffer:16*1024*1024});
+  const run=spawnSync(host,compact?['--compact']:[],{input:instructions,encoding:'utf8',timeout:40000,maxBuffer:16*1024*1024});
   assert.equal(run.signal,null);
   assert.equal(run.status,0,run.error?.message || run.stderr || run.stdout);
   assert.doesNotMatch(run.stdout,/^ERROR/m);
@@ -88,6 +88,9 @@ const rules={
   Stack: new Set(['children','direction']),
   Card: new Set(['title','children']),
   Text: new Set(['text','variant']),
+  Table: new Set(['columns']),
+  Col: new Set(['label','data']),
+  Metric: new Set(['label','value']),
   Button: new Set(['label','action','variant','share'])
 };
 function componentKinds(root) {
@@ -95,7 +98,7 @@ function componentKinds(root) {
   const visit=root=>{
     if(!root || typeof root!=='object')return;
     if(root.type)types.add(root.type);
-    for(const child of root.props?.children ?? [])visit(child);
+    for(const child of root.props?.children ?? root.props?.columns ?? [])visit(child);
   };
   visit(root);return [...types];
 }
@@ -118,6 +121,42 @@ function project(node,labels){
       assertLabel(p.text);labels.push(p.text);
       assert.ok(!p.variant||['heading','body'].includes(p.variant),'Unsupported Text variant');
       return `TextContent(${q(p.text)}, ${q(p.variant==='heading'?'medium-heavy':'small')})`;
+    case 'Table': {
+      assert.ok(Array.isArray(p.columns)&&p.columns.length>0&&p.columns.length<=3,'Table needs 1–3 columns');
+      const cols=p.columns.map(c=>{
+        assert.equal(c.type,'Col','Invalid table column');
+        for(const k of Object.keys(c.props))assert.ok(rules.Col.has(k),'Non-projectable Col prop');
+        const {label,data=[]}=c.props;
+        assertLabel(label);
+        assert.ok(label.length<=24,'Column label too long');
+        assert.ok(Array.isArray(data)&&data.length<=6,'Table exceeds row bound');
+        assert.ok(data.every(v=>v===null||(typeof v==='number'&&Number.isFinite(v))||
+          typeof v==='boolean'||(typeof v==='string'&&/^[ -~]*$/.test(v)&&!v.includes('|'))),
+          'Nested, non-finite, or non-ASCII table cell');
+        return {label,data};
+      });
+      assert.equal(new Set(cols.map(c=>c.label.trim().toLowerCase())).size,cols.length,'Duplicate column labels');
+      const entries=Array.from({length:Math.max(...cols.map(c=>c.data.length))},(_,ri)=>{
+        const out=[`Row ${ri+1}`,...cols.map(({label,data})=>{
+          const item=ri>=data.length?'[not supplied]':data[ri]===null?'[null]':
+            typeof data[ri]==='string'?q(data[ri]):Object.is(data[ri],-0)?'-0':String(data[ri]);
+          return label+': '+item;
+        })];
+        out.forEach(assertLabel);labels.push(...out);
+        return `Card([${out.map((text,i)=>`TextContent(${q(text)}, "${i===0?'medium-heavy':'small'}")`).join(',')}],"outline","column","xs")`;
+      });
+      if(!entries.length){
+        cols.forEach(({label})=>{labels.push(label);entries.push(`TextContent(${q(label)},"medium-heavy")`);});
+        labels.push('No rows');entries.push('TextContent("No rows","small")');
+      }
+      return `Stack([${entries.join(',')}],"column","s")`;
+    }
+    case 'Metric':
+      assertLabel(p.label);
+      assert.ok(Number.isFinite(p.value),'Non-finite Metric');
+      labels.push(p.label,String(p.value));
+      return `Readout(${q(p.label)},${p.value},"")`;
+    case 'Col': throw Error('Col outside Table');
     case 'Button':
       assert.ok(!p.action&&!p.share,'Button action/share unsupported');
       assertLabel(p.label);labels.push(p.label);
@@ -130,7 +169,7 @@ function canonical(n) {
   if (Array.isArray(n)) return n.map(canonical);
   if (!n || typeof n!=='object') return n;
   if (n.type==='element') {
-    assert.ok(!n.partial&&!n.hasDynamicProps,'Not static in upstream parser output');
+    assert.ok(!n.partial,'Incomplete component in upstream parser output');
     return {type:n.typeName,props:Object.fromEntries(Object.entries(n.props)
       .filter(([,v])=>v!=null).map(([k,v])=>[k,canonical(v)]))};
   }
@@ -162,7 +201,13 @@ for(const name of cases) {
     const engine=createStreamingParser(spec.schema,spec.root);
     if(fromChunks){let prefix='';for(const part of fromChunks)engine.set(prefix+=part,false);}
     const parsed=engine.set(source,true);
-    const tree=canonical(parsed.root);
+    const runtimeErrors=[];
+    const forbidLookup=()=>{throw Error('Projection attempted a runtime lookup');};
+    const tree=canonical(evaluateElementProps(parsed.root,{
+      ctx:{getState:forbidLookup,resolveRef:forbidLookup,reportError:forbidLookup},
+      library:stackLibrary,store:null,errors:runtimeErrors,
+    }));
+    assert.deepEqual(runtimeErrors,[]);
     assert.deepEqual(tree,want.root,'upstream syntax/layout differs from canonical expected tree');
     assert.equal(parsed.meta.errors?.length??0,0);
     assert.equal(parsed.meta.unresolved?.length??0,0);
@@ -195,6 +240,14 @@ for(const name of cases) {
 }
 
 const demo={};
+const tableMetrics=[
+ 'root = Stack([metric, readings])',
+ 'metric = Metric("Available capacity", 12.5)',
+ 'readings = Table([mod, out, sample])',
+ 'mod = Col("Sensor", ["INLET", "OUTLET", "AMBIENT"])',
+ 'out = Col("Observed", [12+0.5, null, 10])',
+ 'sample = Col("Verified", [true, false])',
+].join('\n');
 const readOnly=[
  'root = Stack([intro, card, tasks])',
  'intro = Text("Control Room", "heading")',
@@ -203,7 +256,7 @@ const readOnly=[
  'first = ListItem("Inspect outlet", "Observed 104.2 kPa")',
  'second = ListItem("Compare baseline")',
 ].join('\n');
-for (const [name,source] of Object.entries({...layoutPrograms,canonicalReadOnly:readOnly})) {
+for (const [name,source] of Object.entries({...layoutPrograms,canonicalReadOnly:readOnly,canonicalTableMetrics:tableMetrics})) {
   const inputs={};
   for(const mode of Object.keys(modes)){
     const start=performance.now(),stream=await frames(source,mode);
@@ -212,8 +265,10 @@ for (const [name,source] of Object.entries({...layoutPrograms,canonicalReadOnly:
   assert.equal(new Set(Object.values(inputs).map(x=>x.stream.at(-1))).size,1,name);
   const r=probe(Object.values(inputs).map(({stream})=>['START\n',...stream]));
   stable(r);
-  if(name==='canonicalReadOnly'){
-    const labels=['Control Room','Line B','All sensors responding','1. Inspect outlet','Observed 104.2 kPa','2. Compare baseline'];
+  if(name==='canonicalReadOnly'||name==='canonicalTableMetrics'){
+    const labels=name==='canonicalTableMetrics'?['Available capacity','12.5','Row 1','Sensor: "INLET"',
+      'Observed: 12.5','Verified: true','Row 2','Sensor: "OUTLET"','Observed: [null]','Verified: false',
+      'Row 3','Sensor: "AMBIENT"','Observed: 10','Verified: [not supplied]']:['Control Room','Line B','All sensors responding','1. Inspect outlet','Observed 104.2 kPa','2. Compare baseline'];
     let position=-1;
     for(const label of labels){
       const next=r[0].tree.indexOf(' '+q(label));
@@ -227,6 +282,25 @@ for (const [name,source] of Object.entries({...layoutPrograms,canonicalReadOnly:
     tree:sha(r[0].tree),pixels:r[0].framebuffer,mode:Object.fromEntries(Object.entries(inputs)
       .map(([mode,v])=>[mode,{acceptedSnapshots:v.stream.length}]))};
 }
+const compactFrames=await frames(tableMetrics,'character');
+const compactStream=['START\n',...compactFrames];
+const [compactBefore,compactAfter]=probe([compactStream,[...compactStream,'SCROLL_END\n']],true);
+assert.equal(compactBefore.state,'STATE 2 -1 -1 0');
+assert.equal(compactAfter.state,compactBefore.state);
+assert.match(compactAfter.tree,/^NODE 0 container 0 0 239 239 /m);
+const lastCell='Verified: [not supplied]';
+const cellPlacement=report=>{
+  const row=report.tree.split('\n').find(line=>line.endsWith(' '+q(lastCell)));
+  assert.ok(row,'Missing native table cell in compact viewport');
+  const [, , , x1,y1,x2,y2]=row.split(' ');
+  return [x1,y1,x2,y2].map(Number);
+};
+assert.ok(cellPlacement(compactBefore)[1]>=232,'Expected final row initially below visible compact scroll area');
+const [left,top,right,bottom]=cellPlacement(compactAfter);
+assert.ok(left>=0&&right<=239&&top>=54&&bottom<232,'Last row is not fully readable after scrolling');
+assert.notEqual(compactAfter.framebuffer,compactBefore.framebuffer);
+demo.canonicalTableMetrics.compact={viewport:[240,240],lastCellVisibleAfterScroll:true,
+  before:compactBefore.framebuffer,after:compactAfter.framebuffer};
 const partialSource=layoutPrograms.desk.split('\n').filter(s=>!s.startsWith('chart =')).join('\n')+'\n';
 const partial=[];
 await assert.rejects(()=>renderSSE(response(partialSource,'irregular',false),f=>partial.push(f)),/without \[DONE\]/);
@@ -272,6 +346,8 @@ if(failed.length)process.exitCode=1;
 assert.deepEqual(direct, [
   'entry/001-root-statement',
   'evaluation/004-duplicate-later-wins',
+  'evaluation/006-member-pluck-and-null',
   'grammar/003-fence-multiple-joined',
+  'grammar/006-lex-minus-and-skip',
   'streaming/005-fence-arrives-late',
 ], 'Pin changed or an unchanged upstream native rendering regressed');

@@ -1,4 +1,4 @@
-import { createLibrary, createStreamingParser, defineComponent, defineAction, action } from '@openuidev/lang-core';
+import { createLibrary, createStreamingParser, defineComponent, defineAction, action, dataSources, evaluate, parseExpression, tokenize } from '@openuidev/lang-core';
 import { z } from 'zod';
 
 const widget = (name, description, props) =>
@@ -44,6 +44,11 @@ const listItem=widget('ListItem','Read-only numbered item; images and actions ar
   image:z.object({src:z.string(),alt:z.string()}).optional(),
   actionLabel:z.string().optional(),action:action().optional()
 });
+// Canonical v1 fixture shapes. Read-only table rows use only native groups and
+// text labels, so values stay paired with headers on narrower displays.
+const table=widget('Table','A bounded, static table of labeled scalar cells',{columns:children});
+const column=widget('Col','A column of read-only cell data',{label:z.string(),data:children.optional()});
+const metric=widget('Metric','A read-only labeled number',{label:z.string(),value:z.number()});
 const text=widget('TextContent','A text label or heading',{text:z.string(),size:z.string().nullish()});
 const buttons=widget('Buttons','A group of buttons',{buttons:children,direction});
 const compatButton=widget('Button','Button with an optional local simulator action',{
@@ -51,7 +56,7 @@ const compatButton=widget('Button','Button with an optional local simulator acti
 });
 const applyLevel=defineAction({name:'ApplyLevel',description:'Commit the current simulator level only',params:z.object({})});
 export const stackLibrary=createLibrary({
-  id:'spectre-lvgl-stack',root:'Stack',components:[stack,card,text,fixtureText,listBlock,listItem,buttons,compatButton,readout,spark,slider,button],
+  id:'spectre-lvgl-stack',root:'Stack',components:[stack,card,text,fixtureText,listBlock,listItem,table,column,metric,buttons,compatButton,readout,spark,slider,button],
   actions:[applyLevel]
 });
 
@@ -109,9 +114,62 @@ const groupGap={none:0,xs:4,s:6,m:10,l:14,xl:18};
 const sizeMap={default:0,small:0,'small-heavy':0,medium:0,'medium-heavy':1,large:1,'large-heavy':2};
 const cardVariants={default:'default',outline:'outline',ghost:'ghost',card:'default',sunk:'outline',clear:'ghost'};
 const buttonVariants=new Set(['primary','secondary','tertiary','outline','ghost']);
+const tableOps=new Set(['+','-','*','/','%']);
+const safeTableKey=key=>typeof key==='string'&&key.length<=64&&key!=='prototype'&&!Object.hasOwn(Object.prototype,key);
+const rejectTableLookup=()=>{throw Error('Table cell attempted a runtime lookup');};
+const tableEvalCtx=Object.freeze({getState:rejectTableLookup,resolveRef:rejectTableLookup});
+// Read and parse the original prop expression from the official parser's
+// provenance. Never treat a materialized user object as an internal AST.
+function tableConstants(expr,formulas,budget){
+  function parse(text){return parseExpression(tokenize(text));}
+  const visiting=new Set();
+  function checked(node,depth=0){
+    if(!node||++budget.nodes>192||depth>8)
+      throw Error('Table cell expression exceeds the supported static subset');
+    const child=next=>checked(next,depth+1);
+    switch(node.k){
+      case 'Null': return node;
+      case 'Num': if(Number.isFinite(node.v))return node;break;
+      case 'Bool': if(typeof node.v==='boolean')return node;break;
+      case 'Str': if(typeof node.v==='string'&&node.v.length<=64)return node;break;
+      case 'Ref': {
+        if(visiting.has(node.n)||!Object.hasOwn(formulas,node.n))break;
+        visiting.add(node.n);
+        const target=child(parse(formulas[node.n]));
+        visiting.delete(node.n);
+        return target;
+      }
+      case 'Arr':
+        if(node.els.length>12)break;
+        return {...node,els:node.els.map(child)};
+      case 'Obj':
+        if(node.entries.length>12||!node.entries.every(([key])=>safeTableKey(key)))break;
+        return {...node,entries:node.entries.map(([key,v])=>[key,child(v)])};
+      case 'UnaryOp':
+        if(node.op!=='-')break;
+        return {...node,operand:child(node.operand)};
+      case 'BinOp':
+        if(!tableOps.has(node.op))break;
+        return {...node,left:child(node.left),right:child(node.right)};
+      case 'Member':
+        if(!safeTableKey(node.field))break;
+        return {...node,obj:child(node.obj)};
+      case 'Index': {
+        const index=child(node.index);
+        if(!['Num','Str','Null'].includes(index.k)||(index.k==='Str'&&!safeTableKey(index.v)))break;
+        return {...node,obj:child(node.obj),index};
+      }
+    }
+    throw Error('Table cells accept static literals, arithmetic, or literal property access only');
+  }
+  // Validate all expression nodes before evaluating. No function, binding,
+  // action, runtime reference, prototype key or callback can execute here.
+  return evaluate(checked(parse(expr)),tableEvalCtx);
+}
 const modelAction=n=>n?.k==='Comp'&&n.name==='ApplyLevel'&&n.fn===true&&n.args?.length===0;
 
-function compose(root,done){
+function compose(root,done,readSources){
+  let provenance;
   let count=0,levels=0,applies=0,leaves=0;
   const records=[];
   const require=(test,message)=>{if(!test)throw Error(message);};
@@ -130,6 +188,78 @@ function compose(root,done){
     const v=n.props;
     if(buttonsOnly)require(['Apply','Button'].includes(n.typeName),'Buttons may only contain buttons');
     switch(n.typeName){
+      case 'Table': {
+        // The streaming parser may temporarily omit unresolved columns.
+        // Publish the entire table in the validated final frame only.
+        if(!done)return;
+        require(Array.isArray(v.columns)&&v.columns.length>0&&v.columns.length<=3,'Use a table of 1 to 3 columns');
+        require(v.columns.every(c=>c?.type==='element'&&!c.partial),'Expected complete Col widgets');
+        const expressionBudget={nodes:0};
+        provenance??=readSources();
+        const columnIds=provenance?.components[n.componentId]?.props.columns?.components;
+        require(Array.isArray(columnIds)&&columnIds.length===v.columns.length,
+          'Table needs real Col components, not data objects');
+        const columns=v.columns.map((c,index)=>{
+          require(c.typeName==='Col'&&columnIds[index]===c.componentId,'Use only Col widgets in a table');
+          const columnSource=provenance.components[c.componentId]?.props;
+          require(columnSource?.label,'Missing Col source');
+          const label=staticText(c.props.label,24);
+          const data=columnSource.data?tableConstants(columnSource.data.expr,provenance.formulas,expressionBudget):[];
+          require(Array.isArray(data)&&data.length<=6,'Use at most 6 cells per column');
+          const cells=Array.from(data,value=>{
+            if(value===null)return '[null]';
+            if(typeof value==='boolean')return String(value);
+            if(typeof value==='number'){
+              require(Number.isFinite(value),'Table numbers must be finite');
+              return Object.is(value,-0)?'-0':String(value);
+            }
+            require(typeof value==='string','Table cells must be string, finite number, boolean, or null');
+            require(safe(value)===value,'Table strings must be printable ASCII without pipe separators');
+            return JSON.stringify(value);
+          });
+          return {label,cells};
+        });
+        require(new Set(columns.map(c=>c.label.trim().toLowerCase())).size===columns.length,'Table column labels must be unique');
+        records.push('GROUP|Stack|column|6|');
+        const rowCount=Math.max(...columns.map(c=>c.cells.length));
+        if(!rowCount){
+          for(const c of columns){
+            countNode(depth+1);
+            records.push('TEXT|'+c.label+'|1');
+            leaves++;
+          }
+          countNode(depth+1);
+          records.push('TEXT|No rows|0');
+          leaves++;
+        }
+        for(let index=0;index<rowCount;index++){
+          countNode(depth+1);
+          records.push('GROUP|Card|column|4|outline');
+          countNode(depth+2);
+          records.push('TEXT|Row '+(index+1)+'|1');
+          leaves++;
+          for(const c of columns){
+            countNode(depth+2);
+            const text=staticText(c.label+': '+(c.cells[index]??'[not supplied]'));
+            records.push('TEXT|'+text+'|0');
+            leaves++;
+          }
+          records.push('CLOSE');
+        }
+        records.push('CLOSE');
+        return;
+      }
+      case 'Col': throw Error('A Col must be inside Table');
+      case 'Metric': {
+        require(!n.hasDynamicProps,'Reactive metrics are not supported');
+        // The host's decimal parser rejects subnormal numbers. Reject here
+        // rather than producing wire that the embedded renderer can't load.
+        require(Number.isFinite(v.value)&&(v.value===0||Math.abs(v.value)>=2.2250738585072014e-308),
+          'Metric needs a finite number supported by the native readout');
+        const value=Object.is(v.value,-0)?'-0':String(v.value);
+        records.push('READOUT|'+staticText(v.label)+'|'+value+'|');
+        break;
+      }
       case 'ListBlock': {
         require(!n.hasDynamicProps,'Reactive lists are not supported');
         require(!v.variant||v.variant==='number','Only numbered, read-only lists are supported');
@@ -244,13 +374,14 @@ export function decoder(){
   const q=createStreamingParser(stackLibrary.toJSONSchema(),'Stack');
   return (source,done=false)=>{
     const stackMode=/(?:^|\r?\n)\s*root\s*=\s*Stack\s*\(/.test(source);
-    const {root,meta,stateDeclarations,queryStatements,mutationStatements}=(stackMode?q:p).set(source,done);
+    const parsed=(stackMode?q:p).set(source,done);
+    const {root,meta,stateDeclarations,queryStatements,mutationStatements}=parsed;
     if(!root || root.typeName!==(stackMode?'Stack':'Panel')) {if(done)throw Error('Missing Panel or Stack root');return null;}
     if(done&&(meta.unresolved?.length||meta.errors?.length||meta.incomplete)) throw Error('Incomplete or invalid OpenUI program');
     if(stackMode){
       if(done&&(Object.keys(stateDeclarations??{}).length||queryStatements?.length||mutationStatements?.length))
         throw Error('State, queries and mutations are not supported');
-      try{return compose(root,done);}catch(error){if(done)throw error;return null;}
+      try{return compose(root,done,()=>dataSources(parsed));}catch(error){if(done)throw error;return null;}
     }
     const nodes=Array.isArray(root.props.widgets)?root.props.widgets:[];
     if(done)validateLayout(root.props.title,nodes);

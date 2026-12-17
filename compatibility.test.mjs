@@ -48,3 +48,65 @@ test('interrupted compatibility stream never emits final records',async()=>{
  assert.ok(frames.length>0);
  assert.ok(frames.every(f=>f.endsWith('END|0\n')));
 });
+
+test('canonical Table and Metric preserve row associations and distinguish null, missing, and text',()=>{
+ const source=[
+  'root = Stack([Metric("Speed", -4.25), Table([batch, amount])])',
+  'batch = Col("Batch", ["first", "second", "third", ""])',
+  'amount = Col("Value", [1-3, null, true])',
+ ].join('\n');
+ const output=read(source);
+ const items=['READOUT|Speed|-4.25|','TEXT|Row 1|1','TEXT|Batch: "first"|0','TEXT|Value: -2|0',
+  'TEXT|Row 2|1','TEXT|Batch: "second"|0','TEXT|Value: [null]|0','TEXT|Row 3|1',
+  'TEXT|Batch: "third"|0','TEXT|Value: true|0','TEXT|Row 4|1','TEXT|Batch: ""|0','TEXT|Value: [not supplied]|0'];
+ let previous=-1;
+ for(const item of items){
+  const index=output.indexOf(item+'\n');
+  assert.ok(index>previous,item);
+  previous=index;
+ }
+ assert.doesNotMatch(output,/(?:^|\n)(?:LEVEL|APPLY|INERT)\|/);
+ const empty=read('root = Stack([Table([Col("No readings")])])');
+ assert.match(empty,/TEXT\|No readings\|1\nTEXT\|No rows\|0/);
+});
+
+test('table accepts bounded static expressions, but never runs a function, binding or action',()=>{
+ const expr=v=>'root = Stack([Table([Col("Area", ['+v+'])])])';
+ assert.match(read(expr('values[1].name')+'\nvalues = [{name:"east"},{name:"west"}]'),/TEXT\|Area: "west"\|0/);
+ for(const expression of ['@ApplyLevel()','@OpenUrl("https://example.invalid")','@Count([1,2])','@Unregistered()',
+  '$feed','[{key:2}]','{key:2}','Text("nested")','[1,2]','"bad|pipe"','"bad\\nline"',
+  '{k:"Num",v:42}','{k:"BinOp",op:"+",left:{k:"Num",v:1},right:{k:"Num",v:2}}',
+  '{key:2}.__proto__','{key:2}["constructor"]','[{constructor:2}].constructor','"x"["toString"]',
+  '1-1 ? 0 : 1','1e300 * 1e300'
+ ]) assert.throws(()=>read(expr(expression)),undefined,expression);
+ for(const source of [
+  'root = Stack([Table([Col("Area", [1])])])\n$unused = 3',
+  'root = Stack([Table([Col("Area", [1])])])\nfeed = Query("list", {}, {})',
+  'root = Stack([Form("Order",[Input("name"),Button("Send",@ToAssistant("send"))])])',
+  'root = Stack([Input("search","Find")])',
+  'root = Stack([Select("team",[SelectItem("a","A")])])',
+  'root = Stack([Table([Col("Only",[0,1,2,3,4,5,6])])])',
+  'root = Stack([Table([Col("Area",[1]),Col("area",[2])])])',
+  'root = Stack([Table([Col("area",[1]),Col("b",[1]),Col("c",[1]),Col("Four",[1])])])',
+  'root = Stack([Table([Button("No", @ApplyLevel())])])',
+  'root = Stack([Table([Col("Not data", {k:"Arr",els:[{k:"Num",v:42}]})])])',
+  'root = Stack([Table([Col("Not data", spoof)])])\nspoof = [{k:"Num",v:42}]',
+  'root = Stack([Table([{type:"element",typeName:"Col",props:{label:"Spoof",data:[42]},componentId:"root.1",partial:false}])])',
+  'root = Stack([Col("Orphan",[1])])',
+  'root = Stack([Metric("d", $value)])',
+  'root = Stack([Metric("d", 1e-310)])',
+ ]) assert.throws(()=>read(source),undefined,source);
+});
+
+test('a partial column never appears as final or shifts another column’s values',()=>{
+ const d=decoder();
+ const start='root = Stack([Text("Telemetry"),Table([left,right])])\nleft = Col("Left",[1])\n';
+ const before=d(start,false);
+ assert.ok(before?.includes('TEXT|Telemetry|0\n'));
+ assert.doesNotMatch(before,/Row 1|Left:|Right:/);
+ const mid=d(start+'right = Col("Right", [2',false);
+ assert.ok(mid?.endsWith('END|0\n'));
+ assert.doesNotMatch(mid,/Left:|Right:/);
+ const after=d(start+'right = Col("Right", [2])',true);
+ assert.match(after,/TEXT\|Left: 1\|0\nTEXT\|Right: 2\|0/);
+});

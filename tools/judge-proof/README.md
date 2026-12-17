@@ -32,26 +32,30 @@ license. Re-running `verify.mjs` on that cache uses no network.
 
 ## What this checks
 
-- **4 unchanged upstream inputs matched; 55 of 59 inventory cases are
-  explicitly excluded.** The eligible four are root discovery, later duplicate
-  definition, multiple joined fences, and a late fence. For those, the
-  official parser's canonical static root matches upstream expected data.
+- **6 unchanged upstream inputs matched; 53 of 59 inventory cases are
+  explicitly excluded.** The six cover root discovery, later duplicate
+  definition, multiple joined fences, a late fence, numerical minus in table
+  cells, and member access/array plucking with nulls in table cells. For those,
+  the official parser's evaluated tree matches upstream expected data.
   An independent test-only projection defines which native labels and layout
   should exist. Then the **unmodified input** is fed through the production
   adapter and its actual native LVGL tree, state, and RGB565 fingerprint must
   match the projection in all three chunking modes. Exclusions include
   actions, state/forms, editing, validation, unsupported widgets, text
-  outside printable ASCII, and unsupported negative or serialization tests.
+  outside printable ASCII, oversized/nested table cells, and unsupported negative or serialization tests.
   None of the 12 upstream Level 2 interaction fixture files is claimed.
   The JSON report lists counts, paths, outcomes, and exclusion reasons.
 - **Same native result under whole, irregular, and one-character input.**
-  Workbench, Focus, Overview, and a new read-only Text/Card/numbered list
-  show matching final Frame V1 records, native widget trees and state,
+  Workbench, Focus, Overview, a read-only Text/Card/numbered list, and a
+  separate Metric/Table example show matching final Frame V1 records, native widget trees and state,
   with matching framebuffer fingerprints. The tree records widget type,
   bounds, child order, disabled state, text, slider value, and chart data; it
   isn't a signature of internal LVGL addresses or styles. The list example
   additionally checks exact ordered labels and the absence of actionable
-  widgets. It is a project example, not one of the upstream four.
+  widgets. The native instrumented host also renders the Metric/Table sample
+  at 240 × 240, scrolls it with LVGL, and confirms the last cell is revealed
+  within display bounds. These are project examples, not upstream inputs
+  or physical hardware tests.
 - **Failure leaves actions locked.** Truncating SSE before the finish
   marker never sends a final frame. Actual LVGL pointer input retains a 70%
   local edit and zero commits after interruption. A valid same-ID retry with
@@ -71,6 +75,28 @@ existing native LVGL groups/labels only. An image list, item image, action
 label, item action, a loose item, a reactive list/card, or a Form is not
 supported. Titled Cards cannot contain active controls. These additions
 do not change the wire ABI, C++ core, or local Apply policy.
+
+The pinned fixture signatures `Metric(label, value)` and
+`Table([Col(label, values), ...])` also render without source rewriting:
+
+```text
+root = Stack([Metric("Available capacity", 12.5), Table([sensor, state])])
+sensor = Col("Sensor", ["INLET", "OUTLET", "AMBIENT"])
+state = Col("Verified", [true, null])
+```
+
+Metrics use native readouts. Tables hold up to three columns and six rows
+within the global 30-widget limit. Their cards repeat each column label so
+rows remain unambiguous in a narrow scrollable display. Strings are quoted;
+`[null]` and `[not supplied]` are distinct from those literal strings.
+Finite numbers, booleans, and printable ASCII strings are supported. Source
+expressions can use bounded arithmetic and literal member/index access;
+nested cell results, state, queries, mutations, forms, actions, and
+function calls fail closed. The decoder checks official source provenance
+before evaluating cells, so objects imitating internal AST nodes do not
+become instructions. A Table only appears when its final frame is
+validated, avoiding previews with silently missing columns. No action or
+keyboard-input widget is added by either signature.
 
 ### Measured desktop snapshot
 
