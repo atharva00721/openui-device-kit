@@ -1,0 +1,1 @@
+{"name":"spectre-panel","version":"0.1.0","private":true,"type":"module","scripts":{"start":"node demo.mjs","test":"node --test"},"dependencies":{"@openuidev/lang-core":"1.3.0","zod":"^4.1.0"}}
