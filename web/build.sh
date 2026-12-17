@@ -12,13 +12,13 @@ fi
 export ZIG_GLOBAL_CACHE_DIR="$PWD/.zig"
 [[ "$(.toolchain/ziglang/zig version)" == 0.13.0 ]]
 python3 guard.py
-cp ../{panel.cpp,renderer.mjs,live.mjs,lv_conf.h} .
+cp ../{renderer.mjs,lv_conf.h} .
 python3 adapt.py
 make -s -j"${JOBS:-4}"
 npm ci --ignore-scripts --no-fund --no-audit
 node_modules/.bin/esbuild app.mjs --bundle --minify --platform=browser --format=esm --outfile=site/app.js
-node smoke.mjs
-node playground-smoke.mjs
+node_modules/.bin/esbuild attention/browser.mjs --bundle --minify --platform=browser --format=esm --outfile=site/attention/app.js
+npm test
 bash notices.sh
 if [[ $# -gt 0 ]]; then
   cp "$1" site/demo.mp4

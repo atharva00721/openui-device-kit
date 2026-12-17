@@ -1,4 +1,6 @@
 LVGL := .deps/lvgl
+SDK_SRC := sdk/src/panel.cpp sdk/src/bridge.cpp
+SDK_HDR := sdk/include/spectre/panel.hpp sdk/include/spectre/bridge.hpp sdk/hosts/framebuffer.hpp
 CFLAGS := -O2 -DLV_CONF_INCLUDE_SIMPLE -I. -I$(LVGL)
 SRC = $(shell find $(LVGL)/src -name '*.c')
 OBJ = $(patsubst $(LVGL)/src/%,.build/lvgl/%,$(SRC:.c=.o))
@@ -9,9 +11,9 @@ deps:
 .build/lvgl/%.o: $(LVGL)/src/%.c lv_conf.h
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -c $< -o $@
-.build/panel: panel.cpp lv_conf.h $(OBJ)
+.build/panel: panel.cpp $(SDK_SRC) $(SDK_HDR) lv_conf.h $(OBJ)
 	@test -f $(LVGL)/lvgl.h || (echo 'Run make deps first'; exit 1)
 	@mkdir -p $(@D)
-	$(CXX) -std=c++17 $(CFLAGS) panel.cpp $(OBJ) -lm -o $@
+	$(CXX) -std=c++17 $(CFLAGS) -Isdk/include panel.cpp $(SDK_SRC) $(OBJ) -lm -o $@
 clean:
 	rm -rf .build

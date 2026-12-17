@@ -1,0 +1,8 @@
+menu "Spectre reference firmware"
+    config SPECTRE_BENCH_TOUCH
+        bool "Enable synthetic pointer input via USB for bench tests only"
+        default n
+        help
+            Enables the optional TOUCH command. This never touches GPIO and
+            never controls real hardware. Leave disabled for display integration.
+endmenu

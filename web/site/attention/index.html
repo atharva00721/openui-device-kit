@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#eeefef">
+<meta name="description" content="A glanceable queue that tells you what needs your attention, not everything that's running.">
+<title>Needs me · Spectre Desk</title>
+<link rel="icon" href="../mark.svg">
+<link rel="stylesheet" href="../style.css"><link rel="stylesheet" href="./queue.css">
+<script type="module" src="./app.js"></script>
+</head>
+<body>
+<div class="shell">
+<header>
+ <a class="brand" href="../" aria-label="Spectre Desk home"><img width="23" height="23" alt="" src="../mark.svg">Spectre<span>Desk</span></a>
+ <nav aria-label="Demo navigation"><a href="../">Display lab</a><a href="../demo.mp4" class="film">Watch recovery</a></nav>
+</header>
+<main id="queue">
+<section class="intro">
+ <div><div class="eyebrow"><span class="registration" aria-hidden="true"></span> SP / 02 &nbsp; • &nbsp; ATTENTION QUEUE</div><h1>What <span>needs me?</span></h1></div>
+ <p>Agents and builds run in the background. Open this when something actually needs your judgment.</p>
+</section>
+<div class="lab" aria-label="Attention desk simulator">
+ <section class="bench" aria-label="LVGL queue display">
+  <div class="instrument">
+   <div class="bezel"><i></i><b>SP / 02</b><span></span><i></i></div>
+   <canvas id="queueScreen" width="480" height="360" role="img" aria-label="Native LVGL attention summary. The full queue and exact links are below.">Live LVGL attention summary.</canvas>
+   <div class="bezel base"><i></i><span>480 × 360 &nbsp; / &nbsp; RGB565</span><b class="lamp"></b><i></i></div>
+  </div>
+ </section>
+ <section class="guide" aria-label="Current attention">
+  <div class="mode-label">SAMPLE FEED · NO ACCOUNT CONNECTED</div>
+  <div class="queue-hero" aria-live="polite" aria-atomic="true">
+   <h2 id="summaryTitle">Reading the queue…</h2>
+   <p id="summaryText">Read-only. Nothing is approved or rerun here.</p>
+  </div>
+  <div class="queue-buttons"><a id="nextSource" class="queue-link" hidden></a></div>
+ </section>
+</div>
+<p id="displayNote" class="queue-note" hidden>The native display did not load. The same queue and context remain available below.</p>
+<section class="lanes" aria-label="Queue grouped by attention">
+ <div><div class="lane-label"><h2>Needs you</h2><span id="countHuman">0</span></div><ul id="humanRows"></ul></div>
+ <div><div class="lane-label"><h2>Blocked on CI</h2><span id="countBlocked">0</span></div><ul id="blockedRows"></ul></div>
+ <div><div class="lane-label"><h2>Finished</h2><span id="countFinished">0</span></div><ul id="finishedRows"></ul></div>
+</section>
+<section id="staleSection" class="stale" aria-label="Stale updates" hidden><h2>Stale, not actionable</h2><p>These items have not been confirmed by the feed. Wait for a fresh update before acting.</p><ul id="staleRows"></ul></section>
+<details class="feed-demo" id="feedDemo"><summary>Test the sample feed <span class="summary-note">Duplicates and old updates</span></summary>
+ <div class="feed-toolbar">
+  <button id="feedNext" class="primary" type="button">Replay a duplicate</button>
+  <p id="feedResult" role="status">Sample events only. See how repeats and stale items are handled.</p>
+ </div>
+</details>
+<footer><span>Read-only example. The on-screen summary is drawn by real LVGL.</span><a href="../licenses.txt">Licenses</a></footer>
+</main>
+</div>
+</body>
+</html>

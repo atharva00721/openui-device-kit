@@ -1,0 +1,61 @@
+# Spectre Panel v0.1 API contract
+
+`<spectre/panel.hpp>`, `Spectre::Panel`, C++17, LVGL 9.4. The core
+accepts versioned, bounded frame snapshots; OpenUI Lang and SSE parsing stays
+with the official JS parser in an optional host. The core does not know about
+Desk, POSIX, WebAssembly, network, storage, or display drivers. All examples
+share this implementation.
+
+1. Host initializes LVGL/display/input/ticks and provides an LVGL parent.
+   Attach creates a 480×360 child by default. Use `attach(parent, Viewport{w,h})`
+   to lay out real LVGL widgets in a smaller native viewport without scaling.
+   Detach deletes only the owned child. The caller
+   **must** detach before destroying the parent or shutting down LVGL.
+2. Start a document using `begin(id, Start::Fresh, token)` or retry that same
+   interrupted document with `Start::Retry`. Install an optional callback.
+3. Feed complete `FrameV1{records}` snapshots using that token. Feed any number
+   of partial snapshots, then exactly one final snapshot. For transport failure,
+   call `interrupt(token)`. If the app is dragging, call `pointer_active(true)`
+   before input dispatch and `pointer_active(false)` after dispatching release.
+4. Failed or invalid streams can't commit. A stale token cannot touch an active
+   stream. Fresh clears local edits. A matching-control edit is retained only
+   on retry of the same document and only during this session. Use stable,
+   semantically distinct IDs across layouts. If the host changes what a
+   control means, change its ID rather than restore an old value.
+5. The local Action callback is synchronous and emits a typed
+   `apply_level` event, not an automatic tool/API/hardware call. The host may
+   accept or ignore it. Callback may not reenter the panel or retain its views.
+   Keep all LVGL/API operations serialized on one UI thread.
+
+The V1 wire format purposefully matches the official-parser adapter:
+`BEGIN|title`, zero or more widget records, and `END|0` or `END|1`.
+Optional `COMPOSE` marks a tree. Within a tree, `GROUP|Stack|row|8|` opens a
+group and `CLOSE` closes it. No firmware image/connection data is carried.
+It is a versioned format for trusted/validated frames, not a network protocol:
+hosts must supply their own auth, integrity, transport framing and anti-replay.
+
+| Record | Form |
+|---|---|
+| Readout | `READOUT|label|number|unit` (unit can be empty) |
+| History | `HISTORY|label|value|value...`, 1–18 0–100 integers |
+| Level | `LEVEL|stable-id|label|default`, percentage 0–100 |
+| Apply | `APPLY|label`, fixed local action |
+| Text | `TEXT|label|font` (0, 1, 2) in composed trees |
+| Inert Button | `INERT|label` in composed trees |
+
+Fields are ASCII, bounded, not escaped, and cannot include newline or pipe.
+An invalid active frame interrupts that generation without replacing the
+last accepted visual tree. It returns an error code, stable detail, and a
+1-based record line when available. A late frame from an old generation is
+rejected without changing current state. The library does not impose an SSE
+termination policy: the host must only set `END|1` when valid and truly final.
+
+The default 480×360 layout is unchanged. Optional viewports must fit the
+parent and be within 200–1024 pixels wide and 180–1024 high. Compact flex
+mode scrolls the content and stacks row groups below 300px width. Offscreen
+LVGL pixel and pointer tests cover 320×240 and 240×240, not physical panels.
+v0.1 supports one Level and
+one local Apply per document, not general reactive OpenUI actions, dynamic
+widgets, or a multi-display firmware. Bounds: 8192 bytes/frame, 80 records,
+30 nodes in a composed tree, 5 levels below root, and at most 32 distinct
+control IDs per document. This library is not a safety controller.

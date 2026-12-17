@@ -1,0 +1,43 @@
+name: ESP32-S3 reference build
+on:
+  push:
+    branches: [spectre-panel-v0.1]
+    paths:
+      - '.github/workflows/esp32s3-build.yml'
+      - 'firmware/esp32s3/**'
+      - 'sdk/include/**'
+      - 'sdk/src/**'
+permissions:
+  contents: read
+concurrency:
+  group: esp32s3-reference-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  firmware:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    # Espressif ESP-IDF v5.4.4, linux/amd64. Build only; no deployment.
+    container: espressif/idf@sha256:8d1846f61ff8db00ba6530501f90bf43604d923072a616c806fef8e85a88ed82
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Fetch exact LVGL sources
+        shell: bash
+        run: |
+          mkdir -p .deps/lvgl
+          git -C .deps/lvgl init -q
+          git -C .deps/lvgl remote add origin https://github.com/lvgl/lvgl.git
+          git -C .deps/lvgl fetch --depth=1 origin c016f72d4c125098287be5e83c0f1abed4706ee5
+          git -C .deps/lvgl checkout --detach FETCH_HEAD
+          test "$(git -C .deps/lvgl rev-parse HEAD)" = c016f72d4c125098287be5e83c0f1abed4706ee5
+      - name: Compile and link ESP32-S3 image
+        shell: bash
+        run: |
+          source /opt/esp/idf/export.sh
+          export IDF_TARGET=esp32s3
+          idf.py -C firmware/esp32s3 build
+          test -s firmware/esp32s3/build/spectre_esp32s3.elf
+          test -s firmware/esp32s3/build/spectre_esp32s3.bin
+          wc -c firmware/esp32s3/build/spectre_esp32s3.bin
+          idf.py -C firmware/esp32s3 size

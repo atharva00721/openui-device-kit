@@ -1,0 +1,4 @@
+@PACKAGE_INIT@
+include("${CMAKE_CURRENT_LIST_DIR}/FindSpectreLvgl.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/SpectreTargets.cmake")
+check_required_components(Spectre)
