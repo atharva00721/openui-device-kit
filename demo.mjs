@@ -7,10 +7,14 @@ import { join } from 'node:path';
 import { decoder, demoProgram } from './renderer.mjs';
 import { liveOptions, streamPanel, renderSSE } from './live.mjs';
 
+if (process.argv[2] === '--fault-demo') {
+  await import('./tools/renderer-judge/desktop.mjs');
+} else {
 const live=process.argv[2]==='--live';
 const fault=process.argv[2]==='--fault-demo';
 const setupMono=process.argv[2]==='--setup-mono-preview';
 const setupPreview=setupMono||process.argv[2]==='--setup-preview';
+const localFile=!!process.argv[2]&&!live&&!setupPreview;
 const previewWidth=setupMono?128:480,previewHeight=setupMono?64:360;
 if(setupPreview&&!process.argv[3])throw Error('Expected the validated local preview file.');
 const prompt=process.argv.slice(3).join(' ').trim();
@@ -111,11 +115,16 @@ canvas{display:block;width:100%;height:auto;touch-action:${setupPreview?'pan-y':
 button{margin-top:16px;background:#7deac7;color:#101723;border:0;border-radius:9px;padding:10px 16px;font:inherit;font-weight:700;cursor:pointer}
 button:disabled{opacity:.5;cursor:wait}output{margin-left:12px;color:#acbfd4}
 details{margin-top:16px;color:#acbfd4}summary{cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#7deac7;font-size:13px}
-</style><main><small>${setupPreview?'OPENUI RENDERER / LOCAL PREVIEW':'OPENUI RENDERER / LIVE SIMULATOR'}</small><h1>OpenUI Device Kit</h1>
-<p>${setupPreview?'This is your validated OpenUI layout rendered by native LVGL. Preview only; no board or model connection and no external network request.':fault?'Move the slider now. This local stream will cut out. Retry when it fails: the incoming default is 15%, but your edit wins.':'Move the slider before the chart appears. Then apply it. The canvas displays LVGL pixels; the panel is not HTML.'}</p>
-<canvas width="${previewWidth}" height="${previewHeight}" aria-label="Native LVGL simulator display"></canvas>
-<button type="button" ${setupPreview?'hidden':''} disabled>Replay stream</button><output aria-live="polite"></output>
-<details><summary>OpenUI source</summary><pre></pre></details></main><script>
+main.file-preview {width:min(100vw,1080px)}
+.file-preview .columns {display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.2fr);gap:20px;align-items:start}
+.file-preview details {order:-1;margin:0;padding:14px;border:1px solid #344659;border-radius:6px;background:#141d2a}
+.file-preview pre {font-size:16px;line-height:1.65}
+@media(max-width:650px){.file-preview .columns{grid-template-columns:1fr}.file-preview details{order:0}}
+</style><main class="${localFile?'file-preview':''}"><small>${setupPreview?'OPENUI RENDERER / LOCAL PREVIEW':'OPENUI RENDERER / LIVE SIMULATOR'}</small><h1>${localFile?'OpenUI → Native LVGL':'OpenUI Device Kit'}</h1>
+<p>${setupPreview?'This is your validated OpenUI layout rendered by native LVGL. Preview only; no board or model connection and no external network request.':fault?'Move the slider now. This local stream will cut out. Retry when it fails: the incoming default is 15%, but your edit wins.':'This local preview renders the supplied OpenUI as native LVGL widgets.'}</p>
+<div class="columns"><div><canvas width="${previewWidth}" height="${previewHeight}" aria-label="Native LVGL simulator display"></canvas>
+<button type="button" ${setupPreview?'hidden':''} disabled>Replay stream</button><output aria-live="polite"></output></div>
+<details ${localFile?'open':''}><summary>OpenUI source</summary><pre></pre></details></div></main><script>
 const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
 const replay=document.querySelector('button'),statusText=document.querySelector('output'),code=document.querySelector('pre');
 async function inspect(){try{
@@ -190,3 +199,4 @@ if(!setupMono)panel.on('exit',cleanup);
 server.listen(Number(process.env.PORT??4173),'127.0.0.1');await once(server,'listening');
 console.log('Spectre panel: http://127.0.0.1:'+server.address().port);
 if(!setupMono&&panel.pid&&!fault){if(setupPreview)showFrame(setupFrame,programSource);else if(live)generate();else play();}
+}
