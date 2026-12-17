@@ -2,7 +2,7 @@
 
 Stream OpenUI Lang into native LVGL widgets. This independent renderer uses the official OpenUI streaming parser, a C++17 LVGL 9.4 renderer, and a browser viewer for the native RGB565 framebuffer. The browser forwards input; it does not mirror the widgets in HTML.
 
-## Run the Renderer entry
+## Run the Renderer entry from source
 
 From the repository root on Linux, use Node.js 22+, npm, Git, GNU Make, a C compiler, and a C++17 compiler. The desktop build and both local demos also build and run on macOS with Xcode Command Line Tools. Install needs network access; both demos run locally without a model, account, or API key.
 
@@ -25,15 +25,15 @@ npm start -- --fault-demo
 3. Click **Retry stream**. The same control arrives with a new **15%** default, but your **70%** edit survives.
 4. Click **Apply** once after completion. The process prints `APPLIED 70` for that local event. No API or hardware command is sent.
 
-## Use it in your project
+## Use the CLI or embed the SDK
 
-Use the `openui-lvgl` CLI to validate OpenUI Lang files, inspect decoded V1 frames, or launch the local preview server:
+From the repository root, after `npm ci --ignore-scripts`, run the bundled CLI directly:
 
 ```sh
-npx openui-lvgl validate examples/ship-it.oui
-npx openui-lvgl frame examples/ship-it.oui
-npx openui-lvgl preview examples/ship-it.oui --port 4173
-npx openui-lvgl fault-demo --port 4173
+node ./bin/openui-lvgl.mjs validate examples/ship-it.oui
+node ./bin/openui-lvgl.mjs frame examples/ship-it.oui
+node ./bin/openui-lvgl.mjs preview examples/ship-it.oui --port 4173
+node ./bin/openui-lvgl.mjs fault-demo --port 4173
 ```
 
 `validate` and `frame` accept `-` for stdin and require no native build. `preview` and `fault-demo` use the native LVGL binary built with `make deps && make -j4`.
@@ -57,7 +57,9 @@ To embed the C++17 LVGL renderer (`spectre_panel` / `Spectre::Panel`) directly i
 
 This is a **bounded OpenUI subset**, not a general renderer for all stock components. It does not support arbitrary forms, reactive state, queries, mutations, external tool actions, or full styling. The demo uses one 480 × 360 software display with printable ASCII; no connected screen, sensor, physical ESP32 execution, or on-device latency is claimed.
 
-## Reproduce the evidence
+## Reproduce the evidence from source
+
+The npm tarball contains the CLI, the C++ SDK and selected renderer examples. The verification tools and test commands below require the full source checkout.
 
 The [native subset audit](tools/judge-proof/) is pinned to an upstream OpenUI fixture revision. It matches **6 unchanged upstream programs** and explicitly excludes **53 of the 59** inventory cases; it does **not** claim the 12 Level 2 interaction fixtures or full conformance. The contest’s starter document is separate: it produced **5 native snapshots** in each of the three chunking modes, with **0 callbacks** on the disabled button. It is not an extra upstream pass. The audit compares the actual native widget tree, state, and framebuffer across whole, irregular, and one-character input for the covered examples.
 
@@ -72,7 +74,7 @@ On a clean stream, the official parser progressively supplies supported snapshot
 ## Embed, explore, and build on it
 
 - **[Install the C++ SDK](sdk/)** · **[Public API and frame contract](sdk/CONTRACT.md)**. Your host supplies display, input, and ticks; link `Spectre::Panel`. The C++ library draws validated frames and does not require Node.js, the browser, or a model itself.
-- **[Compose your own layout](COMPOSITION.md)** or pass a supported file to `npm start -- path/to/layout.oui`. The supported desktop live provider mode is opt-in: `npm start -- --live "Make a greenhouse humidity panel"` with explicitly configured `SPECTRE_BASE_URL`, `SPECTRE_MODEL`, and any required `SPECTRE_API_KEY`. It uses OpenAI-compatible text SSE, can make billable calls, and is not used by either demo. The integration check uses a mock provider.
+- **[Compose your own layout](COMPOSITION.md)** (source checkout) or pass a supported file to `npm start -- path/to/layout.oui`. The supported desktop live provider mode is opt-in: `npm start -- --live "Make a greenhouse humidity panel"` with explicitly configured `SPECTRE_BASE_URL`, `SPECTRE_MODEL`, and any required `SPECTRE_API_KEY`. It uses OpenAI-compatible text SSE, can make billable calls, and is not used by either demo. The integration check uses a mock provider.
 - **[Browser lab](https://spectre-panel.vercel.app/examples/recovery/)**. The hosted playground may lag this source.
 
-Experimental device tooling (sensor recipes, USB installer, headless ESP32-S3 firmware) lives in [LABS.md](LABS.md). It is not part of the renderer and has not been tested on a physical display.
+Experimental device tooling (sensor recipes, USB installer, headless ESP32-S3 firmware) is documented in the source checkout’s [LABS.md](LABS.md). It is not part of the renderer and has not been tested on a physical display.

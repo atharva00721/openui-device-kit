@@ -18,6 +18,8 @@ on:
       - 'sdk/tests/**'
       - 'sdk/examples/**'
       - 'tools/spectre-usb/**'
+      - 'bin/**'
+      - 'tools/renderer-judge/**'
       - '*.mjs'
       - 'package*.json'
       - 'panel.cpp'
