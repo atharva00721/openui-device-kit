@@ -1,0 +1,85 @@
+/* Setup docs. Brand copy lives in the page title and header; paths and API names stay stable. */
+.setup-docs{
+  --ink:#f4eee9;--muted:#bcb4bb;--line:#393139;--paper:#101014;
+  --accent:#f0caad;--dim:#a69ca7;
+  min-height:100vh;color-scheme:dark;color:var(--ink);
+  background:radial-gradient(ellipse 55% 520px at 70% -90px,#3c2e35,transparent 90%),var(--paper);
+  font:16px/1.6 var(--sans);
+}
+.setup-docs .docs-wrap{width:min(1152px,calc(100% - 72px));margin-inline:auto}
+.setup-docs .docs-header{
+  display:flex;min-height:72px;justify-content:space-between;gap:22px;align-items:center;
+  padding:8px 0;border-bottom:1px solid var(--line);
+}
+.setup-docs a{color:var(--accent);text-underline-offset:.22em}
+.setup-docs a:hover{color:#fff4ea}
+.setup-docs :focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+.setup-docs .docs-brand{display:inline-flex;align-items:center;flex:none;gap:9px;text-decoration:none;color:var(--ink);font-size:19px;font-weight:650;letter-spacing:-.045em}
+.setup-docs .docs-header nav,.setup-docs .docs-footer{display:flex;align-items:center;gap:24px;flex-wrap:wrap}
+.setup-docs .docs-header nav a,.setup-docs .docs-footer a{font-size:14px;line-height:1.3;color:var(--muted)}
+.setup-docs .docs-header nav a[aria-current]{color:var(--ink);text-decoration:underline;text-decoration-color:var(--accent)}
+.setup-docs .docs-skip{position:fixed;top:8px;left:14px;z-index:5;padding:.5rem 1rem;background:var(--paper);transform:translateY(-150%)}
+.setup-docs .docs-skip:focus{transform:none}
+.setup-docs .docs-intro{padding:clamp(45px,8vw,100px) 0 clamp(44px,6vw,76px);border-bottom:1px solid var(--line)}
+.setup-docs .docs-kicker{margin:0 0 13px;color:var(--dim);font:600 11px/1.5 var(--mono);letter-spacing:.11em;text-transform:uppercase}
+.setup-docs h1{margin:0;font-size:clamp(39px,6.3vw,84px);line-height:.99;font-weight:500;letter-spacing:-.066em}
+.setup-docs .docs-lede{max-width:640px;margin:23px 0 24px;color:var(--muted);font-size:clamp(16px,2vw,20px)}
+ .setup-docs .docs-independence{margin:-10px 0 20px;color:var(--dim);font-size:13px}
+.setup-docs .docs-actions{display:flex;gap:14px 24px;align-items:center;flex-wrap:wrap}
+.setup-docs .docs-actions a{font-size:14px}
+.setup-docs .docs-actions .docs-primary{
+  display:inline-flex;gap:12px;align-items:center;min-height:44px;padding:7px 15px;border:1px solid #63514c;
+  border-radius:6px;background:#2a2125;color:#ffe8d8;text-decoration:none;
+}
+.setup-docs .docs-actions .docs-primary:hover{background:#393036}
+.setup-docs .docs-layout{display:grid;grid-template-columns:minmax(145px,190px) minmax(0,1fr);column-gap:clamp(33px,7vw,126px)}
+.setup-docs .docs-aside nav{position:sticky;top:26px;display:block;padding-top:27px}
+.setup-docs .docs-aside ul{margin:0;padding:0;list-style:none}
+.setup-docs .docs-aside li a{display:flex;gap:8px;align-items:center;min-height:36px;text-decoration:none;font:12px/1.35 var(--mono)}
+.setup-docs .docs-aside li span{color:var(--muted);font:14px/1.35 var(--sans)}
+.setup-docs .docs-aside li a:hover span{color:var(--ink);text-decoration:underline}
+.setup-docs .docs-steps{min-width:0;padding-bottom:28px}
+.setup-docs .docs-steps section{padding:37px 0;border-bottom:1px solid var(--line);scroll-margin-top:20px}
+.setup-docs .docs-steps h2{margin:0 0 12px;font-weight:500;font-size:clamp(27px,3.9vw,47px);line-height:1.08;letter-spacing:-.054em}
+.setup-docs .docs-steps section p:not(.docs-kicker),.setup-docs dd{color:var(--muted);font-size:16px}
+.setup-docs .docs-steps section p:not(.docs-kicker){margin:10px 0 15px;max-width:70ch}
+.setup-docs .docs-steps section p:last-child{margin-bottom:0}
+.setup-docs .docs-steps strong{color:var(--ink);font-weight:600}
+.setup-docs :is(p,dd,dt,.docs-note) code,.setup-docs kbd{font: .86em/1.4 var(--mono);overflow-wrap:anywhere;color:#f0d9c9}
+.setup-docs .docs-code{min-width:0;margin:18px 0;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:#141318}
+.setup-docs .docs-code-bar{display:flex;justify-content:space-between;align-items:center;min-height:42px;padding:3px 12px 3px 14px;border-bottom:1px solid var(--line);color:var(--dim);font:11px/1.4 var(--mono)}
+.setup-docs .docs-copy{font:600 11px/1.3 var(--sans);min-width:62px;min-height:30px;padding:5px 8px;border:1px solid #63514c;border-radius:5px;background:#282127;color:var(--ink);cursor:pointer}
+.setup-docs .docs-copy:hover{background:#393036}
+.setup-docs pre{margin:0;padding:16px 14px;overflow:auto;font:13px/1.65 var(--mono);color:#e9dbd8;tab-size:2}
+.setup-docs pre:focus-visible{outline-offset:-3px}
+.setup-docs pre code{font:inherit;color:inherit}
+.setup-docs .docs-note{max-width:70ch;margin:12px 0 16px;border-left:2px solid #a37558;background:#221b1e;color:var(--muted);padding:13px 15px;border-radius:0 5px 5px 0}
+.setup-docs .docs-profiles{margin:16px 0 18px}
+.setup-docs .docs-profiles div{display:grid;grid-template-columns:minmax(155px,.85fr) minmax(0,2fr);gap:8px 15px;padding:10px 0;border-bottom:1px solid var(--line)}
+.setup-docs .docs-profiles dt{font-weight:600}
+.setup-docs .docs-profiles dd{margin:0}
+.setup-docs .docs-references{list-style:none;padding:0;margin:15px 0 0;display:grid;gap:6px}
+.setup-docs .docs-footer{padding:2px 0 23px;border:0;justify-content:flex-start}
+.setup-docs .docs-footer a{min-height:32px;display:inline-flex;align-items:center}
+.setup-docs .docs-copy-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(max-width:700px){
+  .setup-docs .docs-wrap{width:calc(100% - 40px)}
+  .setup-docs .docs-layout{display:block}
+  .setup-docs .docs-aside nav{position:static;padding:20px 0 14px;border-bottom:1px solid var(--line)}
+  .setup-docs .docs-aside ul{display:flex;flex-wrap:wrap;gap:2px 16px}
+  .setup-docs .docs-aside li a{min-height:32px}
+  .setup-docs .docs-steps section{padding:29px 0}
+}
+@media(max-width:420px){
+  .setup-docs .docs-wrap{width:calc(100% - 32px)}
+  .setup-docs .docs-header{gap:7px;min-height:61px}
+  .setup-docs .docs-brand{font-size:15px;gap:5px}
+  .setup-docs .docs-brand img{width:19px;height:19px}
+  .setup-docs .docs-header nav{gap:8px}
+  .setup-docs .docs-header nav a{font-size:12px}
+  .setup-docs .docs-intro h1 br{display:none}
+  .setup-docs .docs-profiles div{grid-template-columns:1fr;gap:3px}
+}
+@media(max-width:360px){
+ .setup-docs .docs-header{flex-wrap:wrap;padding:12px 0}
+}

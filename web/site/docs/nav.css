@@ -1,0 +1,7 @@
+/* Give Docs room in the existing navigation without changing desktop layout. */
+.with-docs-nav .brand{flex:none}
+@media(max-width:530px){
+  .with-docs-nav{flex-wrap:wrap;gap:8px 16px;padding-block:9px}
+  .with-docs-nav nav{max-width:100%;flex-wrap:wrap}
+  .with-docs-nav nav a{min-height:28px;display:inline-flex;align-items:center}
+}

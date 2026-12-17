@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101014">
+<meta name="description" content="Set up the native LVGL renderer: generate a BME280 replay, validate the OpenUI and preview it on your computer before connecting USB.">
+<title>Device setup · OpenUI Device Kit</title>
+<link rel="icon" href="/mark.svg">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="./docs.css">
+<script src="./copy.js" defer></script>
+</head>
+<body class="setup-docs">
+<a class="docs-skip" href="#content">Skip to setup</a>
+<div class="docs-wrap">
+<header class="docs-header">
+  <a class="docs-brand" href="/"><img width="22" height="22" alt="" src="/mark.svg"><span>OpenUI Device Kit</span></a>
+  <nav aria-label="Site navigation">
+    <a href="/examples/">Examples</a>
+    <a href="/components/">Components</a>
+    <a href="/docs/" aria-current="page">Docs</a>
+  </nav>
+</header>
+<main id="content" tabindex="-1">
+  <section class="docs-intro" aria-labelledby="headline">
+    <p class="docs-kicker">Documentation / Device setup</p>
+    <h1 id="headline">Preview on your computer.<br>Connect only when ready.</h1>
+    <p class="docs-lede">Generate a BME280 room-monitor layout, validate the OpenUI, and see it in native LVGL. You don’t need a sensor, an API key, or a USB connection for the quickstart.</p>
+    <p class="docs-independence">An independent toolkit built on OpenUI Lang and LVGL.</p>
+    <div class="docs-actions">
+      <a class="docs-primary" href="#quickstart">Start the quickstart <span aria-hidden="true">↓</span></a>
+      <a href="/examples/recovery/#playground">Open the browser lab <span aria-hidden="true">↗</span></a>
+    </div>
+  </section>
+  <div class="docs-layout">
+    <aside class="docs-aside">
+      <nav aria-labelledby="toc-title">
+        <p class="docs-kicker" id="toc-title">On this page</p>
+        <ul>
+          <li><a href="#quickstart">01 <span>Generate &amp; validate</span></a></li>
+          <li><a href="#preview">02 <span>Preview in LVGL</span></a></li>
+          <li><a href="#usb">03 <span>Optional USB send</span></a></li>
+          <li><a href="#limits">04 <span>Profiles &amp; limits</span></a></li>
+          <li><a href="#sdk">05 <span>Embed the SDK</span></a></li>
+        </ul>
+      </nav>
+    </aside>
+    <div class="docs-steps">
+      <section id="quickstart" aria-labelledby="quickstart-title">
+        <p class="docs-kicker">01 / Quickstart</p>
+        <h2 id="quickstart-title">Generate and validate.</h2>
+        <p>Use Node.js 22+ with npm. From the root of your <a href="https://github.com/atharva00721/spectre-panel">source checkout</a>, run:</p>
+        <div class="docs-code">
+          <div class="docs-code-bar"><span id="generate-code-label">Terminal · repository root</span><button class="docs-copy" type="button" data-copy="generate-code" aria-label="Copy generate and validate commands" hidden>Copy</button></div>
+          <pre tabindex="0" aria-labelledby="generate-code-label"><code id="generate-code">npm ci --ignore-scripts
+node tools/spectre-setup/cli.mjs generate --sensor bme280 --display esp32s3-headless &gt; room.oui
+node tools/spectre-setup/cli.mjs validate room.oui</code></pre>
+        </div>
+        <p>The recipe generates <code>room.oui</code> with sample temperature, humidity and pressure. Validation checks that your document fits the supported layout before the renderer sees it. Neither command reads a sensor or opens a USB port.</p>
+      </section>
+      <section id="preview" aria-labelledby="preview-title">
+        <p class="docs-kicker">02 / Native preview</p>
+        <h2 id="preview-title">See the native widgets.</h2>
+        <p>Install Git, GNU Make and a C++17 toolchain. Build the desktop renderer once, then preview the validated file.</p>
+        <div class="docs-code">
+          <div class="docs-code-bar"><span id="preview-code-label">Terminal · desktop preview</span><button class="docs-copy" type="button" data-copy="preview-code" aria-label="Copy native preview commands" hidden>Copy</button></div>
+          <pre tabindex="0" aria-labelledby="preview-code-label"><code id="preview-code">make deps &amp;&amp; make -j4
+node tools/spectre-setup/cli.mjs preview room.oui</code></pre>
+        </div>
+        <p>Open the loopback URL printed in the terminal. The preview uses a <strong>480 × 360 desktop LVGL surface</strong>, regardless of the reference profile you select. This is passive display output, not a panel, touch or sensor test. Press <kbd>Ctrl+C</kbd> to stop it.</p>
+      </section>
+      <section id="usb" aria-labelledby="usb-title">
+        <p class="docs-kicker">03 / Optional USB send</p>
+        <h2 id="usb-title">Choose the port yourself.</h2>
+        <div class="docs-note"><strong>Stop here unless you have compatible firmware.</strong> The selected reference target must advertise <code>atomic-readonly-v1</code>. Use its native USB connector and a data cable. This workflow does not install firmware, choose a port, or send actions.</div>
+        <p>Install the local USB binding and list ports. A listed OS name is not proof of device identity. Set <code>PORT</code> to the exact path you chose, then probe it. A dry run validates the frame and prints a confirmation value without opening USB.</p>
+        <div class="docs-code">
+          <div class="docs-code-bar"><span id="probe-code-label">Terminal · probe and dry run</span><button class="docs-copy" type="button" data-copy="probe-code" aria-label="Copy probe and dry-run commands" hidden>Copy</button></div>
+          <pre tabindex="0" aria-labelledby="probe-code-label"><code id="probe-code">npm ci --prefix tools/spectre-usb
+node tools/spectre-setup/cli.mjs list
+# Replace the placeholder with the exact port you chose.
+PORT='/replace-with-your-exact-port'
+node tools/spectre-setup/cli.mjs doctor --port "$PORT"
+node tools/spectre-setup/cli.mjs send room.oui --dry-run</code></pre>
+        </div>
+        <p>Once the probe identifies compatible firmware, set <code>CONFIRM</code> to the value printed by the dry run. When using a non-default profile, pass the same <code>--display PROFILE</code> to validate, preview, probe, dry run and send.</p>
+        <div class="docs-code">
+          <div class="docs-code-bar"><span id="send-code-label">Terminal · explicit send</span><button class="docs-copy" type="button" data-copy="send-code" aria-label="Copy explicit send command" hidden>Copy</button></div>
+          <pre tabindex="0" aria-labelledby="send-code-label"><code id="send-code"># Replace the placeholder with the exact dry-run value.
+CONFIRM='replace-with-your-dry-run-value'
+node tools/spectre-setup/cli.mjs send room.oui --port "$PORT" --confirm "$CONFIRM"</code></pre>
+        </div>
+        <p>Confirmation binds the exact validated frame and profile. Firmware keeps the last accepted frame until a full, valid, read-only frame is accepted. Legacy firmware can be diagnosed but won’t be used for writes. If the final acknowledgement is lost, probe the selected port again before sending; the tool does not assume success or retry.</p>
+      </section>
+      <section id="limits" aria-labelledby="limits-title">
+        <p class="docs-kicker">04 / Profiles &amp; limits</p>
+        <h2 id="limits-title">A preview isn’t a board test.</h2>
+        <dl class="docs-profiles">
+          <div><dt><code>esp32s3-headless</code></dt><dd>Default 480 × 360 reference. It does not imply a screen or pin mapping.</dd></div>
+          <div><dt><code>esp32-s3-eye-v2.2</code></dt><dd>240 × 240 factory-display reference. The BME280 layout stacks three readouts; the desktop preview does not verify the actual panel.</dd></div>
+          <div><dt>HC-SR04 / 128 × 64</dt><dd>Separate preview-only work. Not part of this quickstart or a supported USB send target; live distance sensing and a physical OLED have not been verified.</dd></div>
+        </dl>
+        <p>Use <code>node tools/spectre-setup/cli.mjs profiles</code> to list the profiles in your checkout. Generation uses seeded readings, not a model, live sensors or autodetected wiring. Keep <code>Level</code> and <code>Apply</code> in the simulator or in a host integration with its own action policy.</p>
+      </section>
+      <section id="sdk" aria-labelledby="sdk-title">
+        <p class="docs-kicker">05 / SDK</p>
+        <h2 id="sdk-title">Build your own host.</h2>
+        <p>The C++17 SDK links against LVGL 9.4. Your host supplies display, clock and input; the library renders validated frames and emits typed local events. Try the independent Pump Bench example against the installed package before wiring a new display.</p>
+        <ul class="docs-references">
+          <li><a href="https://github.com/atharva00721/spectre-panel/tree/main/sdk#install-and-link">SDK install and Pump Bench <span aria-hidden="true">↗</span></a></li>
+          <li><a href="https://github.com/atharva00721/spectre-panel/blob/main/sdk/CONTRACT.md">API and Frame V1 contract <span aria-hidden="true">↗</span></a></li>
+          <li><a href="https://github.com/atharva00721/spectre-panel/tree/main/tools/spectre-setup">Local setup CLI reference <span aria-hidden="true">↗</span></a></li>
+        </ul>
+      </section>
+    </div>
+  </div>
+  <p id="copy-status" class="docs-copy-status" role="status" aria-live="polite" aria-atomic="true"></p>
+</main>
+<footer class="docs-footer"><a href="/">Home</a><a href="/examples/">Examples</a><a href="/licenses.txt">Licenses</a></footer>
+</div>
+</body>
+</html>
