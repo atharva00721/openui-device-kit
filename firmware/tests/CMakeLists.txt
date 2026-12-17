@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.18)
+project(SpectreSerialTest LANGUAGES CXX)
+find_package(Spectre 0.1.0 EXACT CONFIG REQUIRED)
+add_executable(serial-test serial_test.cpp ../esp32s3/main/serial_v1.cpp)
+target_include_directories(serial-test PRIVATE ../esp32s3/main)
+target_link_libraries(serial-test PRIVATE Spectre::Panel lvgl::lvgl)
+enable_testing()
+add_test(NAME serial_v1 COMMAND serial-test)
