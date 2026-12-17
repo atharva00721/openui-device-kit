@@ -7,13 +7,15 @@ them into the records used by this library. The Linux and WebAssembly hosts
 both use this exact core. Neither a JS engine nor a browser is required to
 embed or test the C++ core.
 
-[API, wire format, and guarantees](CONTRACT.md) · [Installed-package pump bench example](examples/sensor/)
+[Embed guide and minimal example](../docs/embed.md) · [API, wire format, and guarantees](CONTRACT.md) · [Installed-package pump bench example](examples/sensor/)
 
 ## Install and link
 
 Start with CMake 3.18+ and an LVGL 9.4 development install. Enable
-`LV_USE_FLEX`, `LV_USE_LABEL`, `LV_USE_BUTTON`, `LV_USE_SLIDER`, and
-`LV_USE_CHART` in your LVGL config. Montserrat 18/28 are optional.
+`LV_USE_FLEX`, `LV_USE_LABEL`, `LV_USE_BUTTON`, `LV_USE_SLIDER`,
+`LV_USE_CHART`, `LV_USE_BAR`, and `LV_USE_IMAGE` in your LVGL config.
+Enable `LV_USE_LODEPNG` to render the supported inline PNGs instead of
+their alt labels. Montserrat 18/28 are optional.
 The package uses your chosen LVGL build, not a bundled second copy.
 For a source integration, create the `lvgl::lvgl` target first and add this
 repo with `add_subdirectory`. A standalone SDK build can find that target
@@ -47,8 +49,8 @@ its own read-only document without Desk, JavaScript, or browser files.
 |---|---|
 | Linux, GNU C++17, upstream LVGL 9.4.0 | SDK source build, installed CMake package, isolated downstream linking/runtime and desktop integration |
 | WebAssembly WASI, Zig 0.13, LVGL 9.4.0 | Browser uses the same core and a small explicit host, no rewriting of C++ before compilation |
-| ESP32-S3 Xtensa object build | Core `panel.o` and `bridge.o` compile with Espressif GCC 14.2.0 (`esp-14.2.0_20260121`); no ESP-IDF firmware link, TFT/touch driver, flash, hardware run, or RAM/performance measurement |
-| Widget subset | Stack/Card row or column, Text, Readout, History chart, Level, local Apply and inert buttons |
+| ESP32-S3 Xtensa object build | Core `panel.o` and `bridge.o` compile with Espressif GCC 14.2.0 (`esp-14.2.0_20260121`). This check does not link firmware, run on hardware, or measure RAM/performance. The separate [headless firmware lab](../LABS.md) does not drive a physical display. |
+| Widget subset | See [What renders natively](../README.md#what-renders-natively) for the current component list and limits. |
 | Screen and interaction | One active host-sized child surface per Panel. Defaults to 480×360, with offscreen LVGL pixels, scrolling and actual pointer tests at 320×240 and 240×240. Host supplies display, input, and tick |
 | Not supported | General OpenUI actions/reactivity, queries, mutations, arbitrary widgets, hardware I/O, persistence, or parallel thread calls |
 

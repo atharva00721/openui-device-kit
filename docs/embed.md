@@ -13,10 +13,28 @@ Define your `lvgl::lvgl` target first, then add this repository with `add_subdir
 add_subdirectory(path/to/spectre-panel)
 
 add_executable(my-app main.cpp)
-target_link_libraries(my-app PRIVATE spectre_panel lvgl::lvgl)
+target_link_libraries(my-app PRIVATE Spectre::Panel lvgl::lvgl)
 ```
 
-Your `lv_conf.h` should enable `LV_USE_FLEX`, `LV_USE_LABEL`, `LV_USE_BUTTON`, `LV_USE_SLIDER`, and `LV_USE_CHART`.
+With a custom `lv_conf.h`, enable `LV_USE_FLEX`, `LV_USE_LABEL`,
+`LV_USE_BUTTON`, `LV_USE_SLIDER`, `LV_USE_CHART`, `LV_USE_BAR`, and
+`LV_USE_IMAGE`. Enable `LV_USE_LODEPNG` to decode the supported inline PNG
+images; without it the renderer displays their alt labels. Montserrat 18 and
+28 are optional; the renderer falls back to the default font. See this
+checkout's [LVGL configuration](../lv_conf.h) for the desktop defaults.
+
+To build and run the display-free example from the repository root, use
+CMake 3.18+, Git, Make, and C/C++17 compilers:
+
+```sh
+make deps
+cmake -S sdk/examples/embed -B build-embed -DCMAKE_BUILD_TYPE=Release
+cmake --build build-embed --parallel 4
+./build-embed/embed-example
+```
+
+It should print `Rendered ship-it frame` with a generation number and a
+nonzero flush count. The flush callback does not drive a physical display.
 
 To generate V1 frame text from the source checkout (after `npm ci --ignore-scripts`):
 
@@ -37,11 +55,12 @@ spectre::Panel panel;
 // Default 480x360 surface:
 spectre::Result r = panel.attach(lv_display_get_screen_active(display));
 
-// Or specify a custom viewport (color: 200..1024 x 180..1024; mono: 128x64):
-// spectre::Result r = panel.attach(parent, spectre::Viewport{320, 240});
+// Or use the overload with a viewport on a sufficiently large LVGL display:
+// auto r = panel.attach(lv_display_get_screen_active(display), {320, 240});
 
 if (!r) {
-  // Inspect r.code, r.detail, r.line
+  // Report r.code, r.detail, and r.line.
+  return;
 }
 
 // ... render loop ...
@@ -60,27 +79,36 @@ if (auto r = panel.begin("workbench-air", spectre::Start::Fresh, token); !r) {
 }
 
 // Partial snapshot (END|0): Apply stays disabled.
-panel.submit(token, spectre::FrameV1{
-  "BEGIN|WORKBENCH AIR\n"
-  "READOUT|AIRFLOW|42|%\n"
-  "LEVEL|control|Target airflow|42\n"
-  "APPLY|Apply to simulator\n"
-  "END|0\n"
-});
+if (auto r = panel.submit(token, spectre::FrameV1{
+      "BEGIN|WORKBENCH AIR\n"
+      "READOUT|AIRFLOW|42|%\n"
+      "LEVEL|control|Target airflow|42\n"
+      "APPLY|Apply to simulator\n"
+      "END|0\n"
+    }); !r) {
+  // Report r.detail and r.line. The invalid submission interrupted the stream.
+  return;
+}
 
 // If transport drops before completion:
-panel.interrupt(token);
+if (auto r = panel.interrupt(token); !r) {
+  return;
+}
 
-// Retry the same document (preserves a local Level edit made during the session):
-if (auto r = panel.begin("workbench-air", spectre::Start::Retry, token); r) {
-  panel.submit(token, spectre::FrameV1{
-    "BEGIN|WORKBENCH AIR\n"
-    "READOUT|AIRFLOW|42|%\n"
-    "LEVEL|control|Target airflow|15\n"
-    "APPLY|Apply to simulator\n"
-    "HISTORY|RECENT READINGS|17|26|32|28|48|56\n"
-    "END|1\n"
-  });
+// Retry the same document and Level ID to preserve a local edit.
+if (auto r = panel.begin("workbench-air", spectre::Start::Retry, token); !r) {
+  return;
+}
+if (auto r = panel.submit(token, spectre::FrameV1{
+      "BEGIN|WORKBENCH AIR\n"
+      "READOUT|AIRFLOW|42|%\n"
+      "LEVEL|control|Target airflow|15\n"
+      "APPLY|Apply to simulator\n"
+      "HISTORY|RECENT READINGS|17|26|32|28|48|56\n"
+      "END|1\n"
+    }); !r) {
+  // Report r.detail and r.line.
+  return;
 }
 ```
 
@@ -108,7 +136,7 @@ If validation fails, the previous tree remains intact. If a pointer drag or acti
 
 ## 5. Handling `Level` and `Apply` callbacks
 
-Register a synchronous callback with `on_action()`. The callback fires only after a stream completes (`END|1`) and the user activates the native `Apply` button. String views inside `spectre::Action` are valid only for the duration of the callback, and the callback must not re-enter `Panel`.
+Register a synchronous callback with `on_action()`. The callback fires only after a stream completes (`END|1`) and the user activates the native `Apply` button. Keep the callback's context alive while it is registered. String views inside `spectre::Action` are valid only for the duration of the callback. Do not re-enter `Panel` from the callback.
 
 ```cpp
 struct AppContext {
