@@ -101,6 +101,12 @@ Reply SerialV1::line(View text,std::uint64_t now){
       static_cast<unsigned long>(s.commits),static_cast<int>(s.touched),static_cast<unsigned long>(c.paints),
       static_cast<unsigned long>(c.heap_free),static_cast<unsigned long>(c.heap_min));
   }
+  if(cmd=="METRICS"&&size==1){
+    if(!host_.metrics)return err(cmd,"unsupported");
+    const auto m=host_.metrics(host_.context);
+    return reply("METRICS|%lu|%lu|%lu\n",static_cast<unsigned long>(m.dma_free),
+      static_cast<unsigned long>(m.dma_largest),static_cast<unsigned long>(m.main_stack_low));
+  }
   if(cmd=="START"){
     if(size!=3||(args[2]!="fresh"&&args[2]!="retry"))return err(cmd,"arity");
     Generation token=0;

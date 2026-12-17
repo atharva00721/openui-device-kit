@@ -7,11 +7,13 @@
 namespace spectre::bench {
 // No USB ISR, LVGL timer, or physical display code is owned here.
 struct Counters { std::uint32_t paints=0,heap_free=0,heap_min=0; };
+struct Metrics { std::uint32_t dma_free=0,dma_largest=0,main_stack_low=0; };
 struct Host {
   void* context=nullptr;
   Counters (*counters)(void*)=nullptr;
   void (*touch)(void*,int,int,bool)=nullptr; // optional bench-only synthetic touch
   void (*cancel_touch)(void*)=nullptr;
+  Metrics (*metrics)(void*)=nullptr;
 };
 struct Reply {
   std::array<char,224> text{};
