@@ -15,7 +15,7 @@
 
 constexpr int W=480,H=360;
 alignas(64) static uint16_t draw_buffer[W*24], frame[W*H];
-static bool repaint=false,press=false,ready=false;
+static bool repaint=false,press=false,ready=false,pending_render=false,pending_ready=false,failed=false;
 static int mx=0,my=0;
 static const char* output=".build/frame.ppm";
 static std::string banner="Waiting for OpenUI";
@@ -70,7 +70,7 @@ static void render(){
   lv_obj_set_style_bg_color(screen,color(0x101723),0);
   control=level_label=status=nullptr;current_level.clear();
   label(screen,"SPECTRE / OPENUI ON LVGL",22,15,0x7deac7);
-  status=label(screen,ready?"STREAM COMPLETE":"RECEIVING OPENUI",305,15,0x92a4b8);
+  status=label(screen,failed?"STREAM FAILED":ready?"STREAM COMPLETE":"RECEIVING OPENUI",305,15,failed?0xff9a84:0x92a4b8);
   label(screen,banner,21,36,0xecf4fb,&lv_font_montserrat_28);
   int y=77;
   for(const auto& f:current){
@@ -101,7 +101,7 @@ static void render(){
     }else if(f[0]=="APPLY"&&f.size()==2&&y+34<H){
       auto* o=lv_button_create(screen);lv_obj_set_pos(o,22,y);lv_obj_set_size(o,436,34);
       lv_obj_set_style_bg_color(o,color(ready?0x7deac7:0x2c3c4d),0);
-      auto* txt=label(o,ready?f[1]:"Waiting for stream",0,0,ready?0x101723:0xa8bdd1);
+      auto* txt=label(o,failed?"Apply locked":ready?f[1]:"Waiting for stream",0,0,ready?0x101723:0xa8bdd1);
       lv_obj_center(txt);if(!ready)lv_obj_add_state(o,LV_STATE_DISABLED);
       lv_obj_add_event_cb(o,on_apply,LV_EVENT_CLICKED,nullptr);y+=41;
     }
@@ -110,14 +110,28 @@ static void render(){
 static void input(std::string line){
   std::stringstream ss(line); std::vector<std::string> f;
   for(std::string s;std::getline(ss,s,'|');)f.push_back(s);
+  if(!line.empty()&&line.back()=='|')f.emplace_back(); // e.g. a unitless Readout
   if(f.empty())return;
   if(f[0]=="BEGIN"&&f.size()==2){banner=f[1];next.clear();}
-  else if(f[0]=="END"&&f.size()==2){ready=f[1]=="1";current=next;render();}
+  else if(f[0]=="END"&&f.size()==2){
+    current=next;
+    // Cleaning the screen during a drag destroys LVGL's pressed widget.
+    // Queue just the newest frame; never let a held click commit new data.
+    if(press){pending_ready=!failed&&f[1]=="1";pending_render=true;ready=false;}
+    else{ready=!failed&&f[1]=="1";render();}
+  }
   else if(f[0]=="POINTER"&&f.size()==4){
     mx=std::clamp(std::atoi(f[1].c_str()),0,W-1);my=std::clamp(std::atoi(f[2].c_str()),0,H-1);
     press=f[3]=="1";if(auto* dev=lv_indev_get_next(nullptr))lv_indev_read(dev);
-  }else if(f[0]=="RESET"){levels.clear();applied=-1;commits=0;press=false;ready=false;banner="Waiting for OpenUI";next.clear();current.clear();render();}
-  else if(f[0]=="STATE"){
+    if(!press&&pending_render){pending_render=false;ready=pending_ready;render();}
+  }else if(f[0]=="FAIL"){
+    failed=true;ready=pending_ready=false;
+    if(press)pending_render=true;else render();
+  }else if(f[0]=="RESET"||f[0]=="RETRY"){
+    if(f[0]=="RESET")levels.clear();
+    applied=-1;commits=0;press=pending_render=ready=failed=false;
+    banner="Waiting for OpenUI";next.clear();current.clear();render();
+  }else if(f[0]=="STATE"){
     std::cout<<"STATE "<<(control?lv_slider_get_value(control):-1)<<" "<<ready<<" "<<applied<<" "<<commits<<"\n"<<std::flush;
   }else if(f[0]=="QUIT")std::exit(0);
   else if(next.size()<8)next.push_back(f);

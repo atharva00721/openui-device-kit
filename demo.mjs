@@ -5,26 +5,72 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { decoder, demoProgram } from './renderer.mjs';
+import { liveOptions, streamPanel, renderSSE } from './live.mjs';
 
+const live=process.argv[2]==='--live';
+const fault=process.argv[2]==='--fault-demo';
+const prompt=process.argv.slice(3).join(' ').trim();
+if(live&&!prompt)throw Error('Usage: npm start -- --live "Describe the panel"');
+const options=live?liveOptions(process.env):null;
+let programSource=(live||fault)?null:process.argv[2]?await readFile(process.argv[2],'utf8'):demoProgram;
+const view={mode:'Replay',source:'',canReplay:!!programSource,canRetry:false,local:fault};
+let waitingForViewer=fault;
+const cancel=new AbortController();
 const dir=await mkdtemp(join(tmpdir(),'spectre-panel-'));
 const file=join(dir,'frame.ppm');
-const panel=spawn('./.build/panel',[file],{stdio:['pipe','inherit','inherit']});
+const panel=spawn('./.build/panel',[file],{stdio:['pipe','inherit','inherit'],env:{}});
 panel.on('error',e=>{console.error('Build the renderer first: make deps && make -j4',e.message);process.exitCode=1;cleanup();});
 const write=s=>{if(panel.stdin.writable)panel.stdin.write(s);};
 panel.stdin.on('error',()=>{});
 let sequence=0;
-const programSource=process.argv[2]?await readFile(process.argv[2],'utf8'):demoProgram;
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
+function showFrame(frame,source){view.source=source;write(frame);}
+function failed(error){
+  if(cancel.signal.aborted)return;
+  write('FAIL\n');
+  console.error('Panel unavailable:',error.message);
+  view.mode='Stream failed. Apply locked.';
+  view.canRetry=(live||fault)&&!programSource;
+}
+// Keyless failure drill: the same SSE decoder as --live, no network.
+function simulatedStream(retry){
+  const source=retry?demoProgram.replace('airflow", 42','airflow", 15'):demoProgram;
+  const body=new ReadableStream({
+    async start(controller){
+      const lines=source.split('\n');
+      for(const [i,line] of lines.entries()){
+        if(!retry&&i===4)break; // terminate before the chart and finish marker
+        const payload={choices:[{delta:{content:line+'\n'},finish_reason:i===4?'stop':null}]};
+        controller.enqueue(Buffer.from('data: '+JSON.stringify(payload)+'\n\n'));
+        if(i<4)await pause(!retry&&i===3?5500:500);
+      }
+      if(retry)controller.enqueue(Buffer.from('data: [DONE]\n\n'));
+      controller.close();
+    }
+  });
+  return renderSSE(new Response(body,{headers:{'Content-Type':'text/event-stream'}}),showFrame);
+}
+async function generate(){
+  const retry=view.canRetry;
+  if(retry)write('RETRY\n');
+  view.canRetry=false;view.source='';view.mode=fault?'Simulated SSE':'Generating';
+  try{
+    programSource=fault?await simulatedStream(retry):await streamPanel(options,prompt,showFrame,cancel.signal);
+    view.mode=fault?'Local retry complete':'Generated';view.canReplay=true;
+  }catch(error){failed(error);}
+}
 async function play(){
   const gen=++sequence, decode=decoder();let program='';write('RESET\n');
+  view.mode='Replay';view.source='';
   const lines=programSource.trimEnd().split('\n');
   for(const [i,line] of lines.entries()){
     if(gen!==sequence)return;
     program+=line+'\n';
-    let frame;try{frame=decode(program,i===lines.length-1);}catch(e){console.error(e.message);return;}
-    if(frame)write(frame);
-    if(i<lines.length-1)await pause(i===2?3500:700);
+    let frame;try{frame=decode(program,i===lines.length-1);}catch(e){failed(e);return;}
+    if(frame)showFrame(frame,program);
+    if(i<lines.length-1)await pause(i===3?3500:700);
   }
+  view.mode='Replay complete';
 }
 const html=`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Spectre Panel | Native LVGL Renderer</title>
@@ -34,11 +80,23 @@ main{padding:25px;width:min(100vw,560px)}h1{font-size:38px;letter-spacing:-1.8px
 p{color:#acbfd4;line-height:1.5;margin:8px 0 20px}small{color:#7deac7;font-weight:700;letter-spacing:2px}
 canvas{display:block;width:100%;height:auto;touch-action:none;border:1px solid #344659;border-radius:15px}
 button{margin-top:16px;background:#7deac7;color:#101723;border:0;border-radius:9px;padding:10px 16px;font:inherit;font-weight:700;cursor:pointer}
+button:disabled{opacity:.5;cursor:wait}output{margin-left:12px;color:#acbfd4}
+details{margin-top:16px;color:#acbfd4}summary{cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#7deac7;font-size:13px}
 </style><main><small>OPENUI RENDERER / LIVE SIMULATOR</small><h1>Spectre Panel</h1>
-<p>Move the airflow slider before the chart appears. Then apply it. The canvas displays LVGL pixels; the panel is not HTML.</p>
+<p>${fault?'Move the slider now. This local stream will cut out. Retry when it fails: the incoming default is 15%, but your edit wins.':'Move the slider before the chart appears. Then apply it. The canvas displays LVGL pixels; the panel is not HTML.'}</p>
 <canvas width="480" height="360" aria-label="Native LVGL simulator display"></canvas>
-<button type="button">Replay stream</button></main><script>
+<button type="button" disabled>Replay stream</button><output aria-live="polite"></output>
+<details><summary>OpenUI source</summary><pre></pre></details></main><script>
 const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
+const replay=document.querySelector('button'),statusText=document.querySelector('output'),code=document.querySelector('pre');
+async function inspect(){try{
+  const state=await (await fetch('/stream',{cache:'no-store'})).json();
+  replay.disabled=!state.canReplay&&!state.canRetry;
+  replay.textContent=state.canRetry?(state.local?'Retry locally':'Retry generation (new API call)'):(state.local?'Restart drill':'Replay stream');
+  if(statusText.textContent!==state.mode)statusText.textContent=state.mode;
+  if(code.textContent!==state.source)code.textContent=state.source;
+}catch{}setTimeout(inspect,250);}
+inspect();
 const data=ctx.createImageData(480,360);
 async function tick(){try{
   const r=await fetch('/frame',{cache:'no-store'});if(r.ok){
@@ -53,30 +111,51 @@ const send=(e,on)=>{const r=canvas.getBoundingClientRect();const x=Math.round((e
 canvas.onpointerdown=e=>{down=true;canvas.setPointerCapture(e.pointerId);send(e,true)};
 canvas.onpointermove=e=>{if(down)send(e,true)};
 canvas.onpointerup=canvas.onpointercancel=e=>{down=false;send(e,false)};
-document.querySelector('button').onclick=()=>fetch('/replay',{method:'POST'});
+replay.onclick=()=>{
+  replay.disabled=true;
+  fetch(replay.textContent.startsWith('Retry')?'/retry':'/replay',{method:'POST'});
+};
 </script>`;
 const server=createServer(async (req,res)=>{
   try{
+    if(!['127.0.0.1','localhost'].some(host=>req.headers.host===host+':'+server.address().port)){
+      res.writeHead(403).end();return;
+    }
     const url=new URL(req.url,'http://localhost');
     if(url.pathname==='/'&&req.method==='GET'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end(html);return;}
+    if(url.pathname==='/stream'&&req.method==='GET'){
+      if(waitingForViewer){waitingForViewer=false;generate();}
+      res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify(view));return;
+    }
     if(url.pathname==='/frame'&&req.method==='GET'){
       const body=await readFile(file);res.writeHead(200,{'Content-Type':'application/octet-stream','Cache-Control':'no-store'}).end(body);return;
     }
     if(req.method==='POST'&&req.headers['sec-fetch-site']!=='cross-site'){
+      if(url.pathname==='/retry'){
+        if(req.headers.origin!=='http://'+req.headers.host){res.writeHead(403).end();return;}
+        if(!view.canRetry){res.writeHead(409).end();return;}
+        generate();res.writeHead(204).end();return;
+      }
       if(url.pathname==='/pointer'){
         let x=Number(url.searchParams.get('x')),y=Number(url.searchParams.get('y'));
         if(!Number.isSafeInteger(x)||!Number.isSafeInteger(y)){res.writeHead(400).end();return;}
         write('POINTER|'+x+'|'+y+'|'+Number(url.searchParams.get('down')==='1')+'\n');res.writeHead(204).end();return;
       }
-      if(url.pathname==='/replay'){play();res.writeHead(204).end();return;}
+      if(url.pathname==='/replay'){
+        if(!view.canReplay){res.writeHead(409).end();return;}
+        if(fault){
+          write('RESET\n');programSource=null;view.canReplay=false;generate();
+        }else play();
+        res.writeHead(204).end();return;
+      }
     }
     res.writeHead(404).end();
   }catch{res.writeHead(503).end();}
 });
 let closing=false;
-async function cleanup(){if(closing)return;closing=true;server.close();panel.stdin.end();await rm(dir,{recursive:true,force:true});}
+async function cleanup(){if(closing)return;closing=true;++sequence;cancel.abort();server.close();panel.stdin.end();await rm(dir,{recursive:true,force:true});}
 process.on('SIGINT',cleanup);process.on('SIGTERM',cleanup);
 panel.on('exit',cleanup);
 server.listen(Number(process.env.PORT??4173),'127.0.0.1');await once(server,'listening');
 console.log('Spectre panel: http://127.0.0.1:'+server.address().port);
-play();
+if(panel.pid&&!fault){if(live)generate();else play();}

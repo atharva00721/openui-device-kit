@@ -1,45 +1,91 @@
 # Spectre Panel
 
-A compact OpenUI Lang renderer for LVGL 9.4. It creates real LVGL labels,
-charts, sliders, and buttons in a C++ process. The desktop browser is only a
-framebuffer viewer and pointer input bridge; it does not re-render the widgets
-in HTML. Nothing in this demo controls physical equipment.
+**Edit a control while its UI streams in. Break the stream. Keep the edit, not the action.**
 
-## Run
-Prerequisites: Node.js 22+, npm, make, a C/C++17 toolchain, and Git.
-Tested on Linux. The simulator binds only to 127.0.0.1.
+Spectre Panel renders OpenUI Lang as real LVGL 9.4 widgets in a C++ process.
+The desktop browser shows the 480×360 framebuffer, relays pointer input and
+lets you inspect the incoming source. Apply only updates a local simulator.
+
+## Try the failure drill (no key)
+
+Use Node.js 22+, npm, Git, make, and a C/C++17 toolchain. Tested on Linux.
 
 ```sh
 npm ci --ignore-scripts
 make deps
 make -j4
-npm start
+npm start -- --fault-demo
 ```
 
-Open http://127.0.0.1:4173. During replay, move the slider before the chart
-appears. The user-entered level persists as more OpenUI arrives. Apply is
-disabled until the stream completes.
+Open http://127.0.0.1:4173. The drill begins when the viewer connects.
 
-To render a different saved OpenUI Lang program, pass it as an argument:
-`npm start -- path/to/panel.openui`. The supported components and their
-properties are defined in `renderer.mjs`.
+1. Move the slider from **42%** to **70%** before the chart arrives.
+2. The local SSE stream cuts out. Look for **STREAM FAILED**. Apply is locked.
+3. Click **Retry locally**. Expand **OpenUI source**: the retry suggests **15%**.
+   The touched slider still shows **70%** because it has the same component ID.
+4. Click **Apply to simulator**. The terminal prints `APPLIED 70` once for
+   that click. **Restart drill** clears local state and repeats the interruption.
+
+The first cut is intentional. Both attempts use the same SSE decoder as live mode.
+Nothing is sent to an external provider in the drill.
+
+## Other modes
+
+- `npm start`: deterministic, uninterrupted replay. Drag before the chart arrives.
+- `npm start -- path/to/panel.openui`: replay your own OpenUI Lang file.
+- `npm start -- --live "Make a greenhouse humidity panel"`: generate once
+  using an explicitly configured OpenAI-compatible Chat Completions endpoint.
+
+For live mode, set the following in your terminal. Example for
+[Nebius Token Factory](https://docs.tokenfactory.nebius.com/quickstart):
+
+```sh
+export SPECTRE_BASE_URL=https://api.tokenfactory.nebius.com/v1
+export SPECTRE_MODEL='your-streaming-text-model-id'
+export SPECTRE_API_KEY="$NEBIUS_API_KEY"
+npm start -- --live "Make a greenhouse humidity panel"
+```
+
+Choose a model available in your account, with `NEBIUS_API_KEY` already set.
+For a local model, use a loopback API base URL and omit the key if not required.
+Do not commit credentials. Starting live mode sends the prompt and component
+instructions to your provider and may cost money. **Retry generation** sends
+a new request; **Replay stream** reuses the successful result without a request.
+There are no automatic retries. The browser listens only on loopback.
 
 ## Verify
+
 ```sh
 npm test
 node native-smoke.mjs
+node native-live.mjs
 ```
 
-The native smoke test drives the actual LVGL pointer, changes 42% to 70%,
-attempts a commit before completion, then streams a new 15% default. It
-checks the level remains 70% and verifies one local commit after completion.
+- Parser and mock SSE tests cover invalid layouts, truncated streams, malformed
+  events, token limits, unresolved references and missing stop markers.
+- The native smoke test drives LVGL itself, including a drag that continues from
+  70% to 90% through two incoming snapshots without lifting the pointer.
+- The integration test launches the actual CLI and a mock provider on loopback.
+  It clicks through the HTTP bridge, verifies no early or failed-stream commit,
+  retries over a new default, confirms one local commit, and counts requests.
 
-## Implementation
-OpenUI Lang source → official `@openuidev/lang-core` streaming parser →
-validated panel records → native LVGL widgets → RGB565 framebuffer.
-The browser sends pointer coordinates back to the native process.
-The keyless demo is a deterministic replay of a sample OpenUI program, not a
-live LLM call. This prototype supports one panel and one stateful level
-control, plus static readouts and charts. It does not implement general
-OpenUI queries or mutations. Physical ESP32 display/touch drivers and
-on-device performance have not been implemented or verified.
+## How it works and limits
+
+OpenUI Lang → official `@openuidev/lang-core` streaming parser → panel records
+→ native LVGL widgets → RGB565 framebuffer. During a drag the renderer queues
+the latest layout until release, so rebuilding widgets cannot steal the pointer.
+On failure, Apply stays locked. A retry retains touched values by component ID
+within this process; assigning a different ID starts a new control. Replay resets
+edits. Each deliberate click after completion is a separate local action.
+
+The live adapter processes complete statements as they arrive. It expects
+text-only Chat Completions SSE with `finish_reason: "stop"`, then `[DONE]`,
+and a valid final panel before arming Apply. Output is bounded to 8,192
+characters and 90 seconds. Only mock SSE and local replay were tested, not
+a hosted model.
+
+The supported subset is one Panel with static Readout and History widgets,
+at most one Level and one Apply. Apply requires Level. History takes 1–18
+samples. Percentage values are rounded and clamped to 0–100. Use short ASCII
+labels. See `renderer.mjs` for the example and component schema. No general
+OpenUI queries or mutations, physical drivers, or ESP32 performance claims.

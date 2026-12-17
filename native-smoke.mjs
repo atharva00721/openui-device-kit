@@ -27,7 +27,7 @@ try{
   const capture=async n=>{if(process.env.SPECTRE_CAPTURE_DIR)await copyFile(file,join(process.env.SPECTRE_CAPTURE_DIR,n+'.ppm'));};
   const parse=decoder();
   const base=demoProgram.split('\n');
-  await send(parse([...base.slice(0,3),base[4]].join('\n')+'\n'));
+  await send(parse(base.slice(0,4).join('\n')+'\n'));
   assert.equal(await state(),'STATE 42 0 -1 0');await capture('01-default');
   await pointer(320,172);
   const before=+(await state()).split(' ')[1];
@@ -44,6 +44,20 @@ try{
   assert.ok(framebuffer.subarray(0,15).toString().startsWith('P6\n480 360\n255'));
   if(process.argv[2])await copyFile(file,process.argv[2]);
   console.log(`PASS: real LVGL input retained ${before} across streamed default 15; no early apply; one final apply.`);
+
+  // An empty trailing unit must still reserve the readout row above the slider.
+  // Keep dragging through two snapshots without lifting the pointer.
+  await send('RESET\n');
+  const drag=decoder();
+  const unitless=demoProgram.replace('42, "%"','42, ""');
+  await send(drag(unitless.split('\n').slice(0,3).join('\n')+'\n'));
+  await send('POINTER|207|172|1\nPOINTER|320|172|1\n');
+  assert.equal(await state(),'STATE 70 0 -1 0');
+  await send(drag(unitless));
+  await send(drag(unitless.replace('airflow", 42','airflow", 15'),true));
+  await send('POINTER|399|172|1\nPOINTER|399|172|0\n');
+  assert.equal(await state(),'STATE 90 1 -1 0');
+  console.log('PASS: unitless readout kept its row; drag continued through two frames to 90%.');
 }finally{
   native.stdin.end();await exit;await rm(dir,{recursive:true,force:true});
 }

@@ -15,3 +15,9 @@ test('incremental parse keeps stable component identity and blocks Apply before 
   assert.match(parse(demoProgram.replace('airflow", 42','airflow", 15'),true),/LEVEL\|control\|Target airflow\|15/);
 });
 test('invalid root is rejected on completion',()=>assert.throws(()=>decoder()('root = Missing()',true),/Missing Panel root/));
+test('rejects panels the native display would silently drop or misrepresent',()=>{
+  for(const widgets of [
+    'Level("A",1), Level("B",2)', 'Apply("Now")',
+    'History("No samples",[])', 'History("A",[1]), History("B",[1]), History("C",[1]), Level("D",4)'
+  ]) assert.throws(()=>decoder()('root = Panel("Test", ['+widgets+'])',true));
+});
