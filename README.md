@@ -8,7 +8,7 @@ lets you inspect the incoming source. Apply only updates a local simulator.
 
 [Try it in your browser](https://spectre-panel.vercel.app/) · [Watch the 58-second demo](https://spectre-panel.vercel.app/demo.mp4) · [Rebuild the WebAssembly version](web/)
 
-The web demo runs the LVGL widgets in WebAssembly with a local test stream. It does not call a model or control physical hardware.
+The WebAssembly playground includes a **Spectre Desk** simulated CI run, editable starter documents, and the keyless interrupted-stream drill. [See the supported composition syntax](COMPOSITION.md). It does not call a model, query a GitHub account, or control physical hardware.
 
 ## Try the failure drill (no key)
 

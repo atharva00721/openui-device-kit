@@ -1,12 +1,16 @@
-# Browser simulator
+# Browser playground
 
-[Run Spectre Panel](https://spectre-panel.vercel.app/) · [Watch the 58-second desktop walkthrough](https://spectre-panel.vercel.app/demo.mp4)
+[Open Spectre Panel](https://spectre-panel.vercel.app/) · [Watch the 58-second recovery walkthrough](https://spectre-panel.vercel.app/demo.mp4)
 
-The canvas displays the 480 × 360 RGB565 framebuffer from LVGL 9.4 compiled to WebAssembly. The JavaScript host translates pointer input to the C++ bridge, advances LVGL timers and paints the returned pixels. The slider, chart and Apply button are LVGL objects, not HTML controls. The controls alongside the canvas send pointer events to those same widgets.
+The WebAssembly simulator paints the 480 × 360 RGB565 framebuffer from LVGL 9.4. JavaScript forwards input and provides keyboard alternatives using the real widgets' coordinates. The chart, slider, panels and buttons on the display are LVGL objects.
 
-The fixture sends four OpenUI statements, then waits for **Cut stream**. Adjust the slider first, e.g. **Set 70%**. The incomplete response must leave Apply locked. **Retry stream** supplies the same slider ID with a 15% default and finishes normally. Your edit survives. Click the display's Apply button and check the event count. Restart without editing to see 15% take effect. Keyboard: focus the panel and use left/right arrows, then Enter to apply after a successful retry.
+## Try three ways to use it
 
-This is a local SSE fixture, not a live model call or a physical board. The video is the companion desktop run. The production site has no backend, key or live-provider endpoint.
+- **Spectre Desk:** **Next event** advances a synthetic CI run from running to failed; **Retry checks** simulates success. Each event streams a different LVGL screen. The first screen's local chime-setting controls are interactive. This is not connected to a real GitHub workflow.
+- **OpenUI playground:** **Edit OpenUI** opens the source editor. Choose a starter, change a label, value or the layout, then **Render OpenUI**. Focus controls uses grouped cards and a live slider and Apply button. Two-column overview uses a different, read-only layout. Invalid or unsupported source fails closed and reports a diagnostic.
+- **Stream recovery:** Choose **Try stream recovery**. Move the slider, cut the local SSE stream, verify Apply stays locked, then retry. The retry suggests 15%, but a touched value is preserved. Only the final Apply changes simulator state.
+
+The supported subset is a `Panel` or `Stack` root with `Card`, `TextContent`, `Buttons`, `Button`, `Readout`, `History`, one `Level`, and one local Apply action. A `Panel` uses `Apply("Label")`; a `Stack` can use `Button("Label", @ApplyLevel(), "primary")`. Starters show the positional argument syntax. External actions, bindings/state, queries and mutations are not supported. It makes no model calls and does not control hardware.
 
 ## Rebuild
 
@@ -18,8 +22,8 @@ bash web/build.sh
 python3 -m http.server -b 127.0.0.1 -d web/site 4174
 ```
 
-Open http://127.0.0.1:4174. The build installs a pinned Zig toolchain under `web/.toolchain` only. Its WASI target is single-threaded; `guard.py` excludes Zig 0.13's thread-only libc++ files for this target. `adapt.py` replaces the desktop main loop, file output and terminal-only commands with a small exported WASI interface. It reads copies of the root C++ and SSE decoder, keeping the original files unchanged. It depends on their structure; review the adapter if the host code changes.
+Open http://127.0.0.1:4174. The build installs a pinned Zig compiler under `web/.toolchain` only. Its WASI target is single-threaded; `guard.py` excludes Zig 0.13's thread-only libc++ files. `adapt.py` replaces the desktop main loop, file output, and terminal-only commands with an exported WASI interface. It reads copies of the root C++ and SSE decoder; review the adapter if the structure of those files changes.
 
-The build also runs three keyless smoke tests, including the untouched-slider case. Re-run them with `cd web && npm test`. To use an existing desktop video instead of downloading the hash-checked hosted copy, supply an absolute path: `bash web/build.sh /path/to/demo.mp4`.
+The build runs the recovery and custom-playground smoke tests. Re-run with `cd web && node smoke.mjs && node playground-smoke.mjs`. To avoid downloading the hash-checked walkthrough, supply your own MP4: `bash web/build.sh /absolute/path/to/demo.mp4`.
 
-Deploy **only** the contents of `web/site` as a static project with no framework or build command. The deployed files do not include the repository, compiler, or test environment. The site configuration requests no indexing; it does not restrict access.
+Deploy **only** `web/site` as a static project. The site config requests no indexing but does not restrict access.

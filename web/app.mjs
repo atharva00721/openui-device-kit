@@ -1,70 +1,138 @@
-import {panel,drill} from './core.mjs';
+import { panel, drill, playDocument } from './core.mjs';
+import { recovery, examples, deskStages, subset } from './examples.mjs';
+
 const $=id=>document.getElementById(id);
 const screen=$('screen'), ctx=screen.getContext('2d',{alpha:false}), rgba=ctx.createImageData(480,360);
-const movie=$('film'), video=movie.querySelector('video');
-$('watch').onclick=e=>{
-  if(!movie.showModal)return;
-  e.preventDefault(); movie.showModal(); video.play().catch(()=>{});
-};
-movie.onclose=()=>video.pause();
-$('close').onclick=()=>movie.close();
-movie.onclick=e=>{ if(e.target===movie)movie.close() };
-
+const movie=$('film'), video=movie.querySelector('video'), source=$('source'), select=$('example');
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
-let d, phase='boot', lastUI='', seq=0, disconnect, pointer=null, lastPoint, retryLevel, received=0;
-function copy(step,title,hint,button,disabled=false,preset=false) {
-  $('step').textContent=step;
-  $('step').classList.toggle('bad',phase==='failed');
-  $('title').textContent=title;
-  $('hint').textContent=hint;
-  $('next').textContent=button;
-  $('next').disabled=disabled;
-  $('preset').hidden=!preset;
+let d, mode='desk', phase='boot', desk=0, seq=0, disconnect, retryLevel=null;
+let received=0,total=0,pointer=null,lastPoint,lastUI='';
+let docSource='', scriptError='';
+const updateText=(id,value)=>{const element=$(id);if(element.textContent!==String(value))element.textContent=value};
+function text(phaseText,title,hint,next,wait=false){
+  updateText('step',phaseText);
+  $('step').classList.toggle('bad',phase==='failed'||phase==='invalid'||(mode==='desk'&&phase==='ready'&&desk===1));
+  updateText('title',title);
+  updateText('hint',hint);
+  updateText('next',next);
+  $('next').disabled=wait;
 }
-function update() {
+function diagnostics(message='',bad=false){
+  updateText('diagnostic',message);
+  $('diagnostic').classList.toggle('bad',bad);
+}
+function publish(frame){
+  received=frame.trim().split('\n').length;
+  updateText('code',frame);
+  update();
+}
+function update(){
   const {level,applied,ready,commits,touched}=d.state();
-  const key=[phase,level,ready,applied,commits,touched,received].join();
+  const key=[mode,phase,desk,level,ready,applied,commits,touched,received,scriptError].join();
   if(key===lastUI)return;
   lastUI=key;
-  const retry=phase==='retry'||phase==='ready';
-  $('model').textContent=received<3?'—':retry?'15%':'42%';
-  $('level').textContent=level<0?'—':level+'%';
-  $('count').textContent=commits;
-  $('lines').textContent=received+' / 5 statements';
-  screen.setAttribute('aria-description', 'Current slider: '+$('level').textContent+'. '+(ready?'Apply enabled.':'Apply locked.'));
-  if(phase==='start'||phase==='open'){
-    if(touched)copy('01 / 03 · Receiving','Your edit is local.','Try the locked button on the display. Then cut the stream before the chart arrives. The panel should keep your edit.','Cut stream',phase!=='open');
-    else copy('01 / 03 · Receiving','Move the slider.','Drag the mint knob to change the target. The stream is paused before the chart arrives, so you can take your time.','Cut stream',phase!=='open',level>=0);
+  document.body.dataset.mode=mode;
+  updateText('model',mode==='drill'&&received>=3?(phase==='retry'||phase==='ready'?'15%':'42%'):'—');
+  updateText('level',level<0?'—':level+'%');
+  updateText('count',commits);
+  updateText('lines',received ? received+' / '+total+' lines' : '');
+  $('input').hidden=level<0 || !d.slider();
+  if(level>=0&&$('value').value!==String(level))$('value').value=level;
+  $('accessibleApply').hidden=mode==='drill'||!ready||!d.action();
+  $('reset').textContent=mode==='drill'?'Exit recovery':'Try stream recovery';
+  if(phase==='invalid'){
+    text('INVALID SOURCE','Nothing applied.',scriptError,'Edit OpenUI');
+  }else if(mode==='desk'){
+    if(phase!=='ready'){
+      text('RECEIVING','Loading the desk…','The fixture is streaming this screen into LVGL.','Receiving…',true);
+    }else{
+      const s=deskStages[desk];
+      text(s.status,s.title,commits&&applied>=0?'Saved '+applied+'% locally. '+s.hint:s.hint,s.next);
+    }
+  }else if(mode==='editor'){
+    if(phase==='ready'&&ready){
+      text('RENDERED',commits&&applied>=0?'Saved '+applied+'% locally.':'Your screen is live.','Interact with the display or edit the source again. Changes stay in this simulator.','Edit OpenUI');
+    }else{
+      text('RECEIVING','Rendering OpenUI…','Only this browser sees the document.','Receiving…',true);
+    }
+  }else if(phase==='start'||phase==='open'){
+    text('01 / 03 · RECEIVING',touched?'Your edit is local.':'Move the slider.',touched?'Now cut the stream before the chart arrives. Apply stays locked.':'Drag the knob or use the slider below the display. The stream waits here until you cut it.','Cut stream',phase!=='open');
   }else if(phase==='failed'){
-    copy('02 / 03 · Interrupted','Apply is locked.',touched?'The stream ended early. Retry sends a new default of 15% for the same slider. Watch what happens to your edit.':'The stream ended early. Move the slider now to keep a local edit, or leave it untouched to accept the retry’s 15% default.','Retry stream',false,!touched);
+    text('02 / 03 · INTERRUPTED','Apply is locked.','The stream ended early. The retry suggests 15% for the same slider.','Retry stream');
   }else if(phase==='retry'||!ready){
-    copy('03 / 03 · Retrying','Rebuilding the panel…','The new stream must finish cleanly before Apply unlocks.','Receiving…',true);
+    text('03 / 03 · RETRYING','Rebuilding the panel…','Apply unlocks only after the new stream finishes cleanly.','Receiving…',true);
   }else if(commits){
-    copy('03 / 03 · Applied','Applied '+applied+'% locally.',commits===1?'One click, one Apply event. No action fired during the interruption. Restart to try a different setting.':'Each press is a separate local Apply event. No commands are sent to hardware.','Restart demo');
+    text('03 / 03 · APPLIED','Applied '+applied+'% locally.','The interruption sent no Apply action. Restart to test another value.','Restart recovery');
   }else{
-    const kept=retryLevel!==null && level===retryLevel;
-    copy('03 / 03 · Complete',kept?'Your '+level+'% survived.':touched?'Your edit is ready.':'Default updated to 15%.',kept?'The stream suggested 15%, but your edit won. Press Apply on the display to commit it to the simulator.':touched?'Press Apply on the display to commit your setting to the simulator.':'Untouched controls follow the new default. Apply it, or restart and edit the slider first.','Apply to simulator');
+    const kept=retryLevel!==null&&level===retryLevel;
+    text('03 / 03 · COMPLETE',kept?'Your '+level+'% survived.':'Your setting is ready.',kept?'The retry suggested 15%, but your edit won. Apply it to the simulator.':'Untouched controls adopt the new 15% default. Apply it to the simulator or try again.','Apply to simulator');
   }
 }
-async function start(retry=false){
-  const run=++seq;
-  if(pointer!==null)release();
-  disconnect?.();
-  const cut=new Promise(r=>disconnect=r);
+function cancel(){
+  const id=++seq;
+  if(pointer!==null){lastPoint=[0,0];release()}
+  disconnect?.();disconnect=undefined;
+  return id;
+}
+function clear(program){
+  received=0;total=program.trim().split('\n').length;
+  docSource=program;
+  updateText('code','');
+}
+async function startRecovery(retry=false){
+  const run=cancel();
   if(retry)retryLevel=d.state().touched?d.state().level:null;
-  phase=retry?'retry':'start';received=0;$('code').textContent='';
-  const result=await drill(d,retry,cut,source=>{
-    $('code').textContent=source;
-    received=source.trimEnd().split('\n').length;
-    if(!retry&&received===4)phase='open';
-    update();
+  mode='drill';phase=retry?'retry':'start';
+  if(!retry){source.value=recovery.source;select.value='recovery';diagnostics()}
+  clear(recovery.source);
+  const cut=new Promise(r=>disconnect=r);
+  const result=await drill(d,retry,cut,frame=>{
+    if(!retry&&frame.trim().split('\n').length===4)phase='open';
+    publish(frame);
   },delay,()=>seq===run);
   if(seq===run){phase=result;update()}
 }
+async function render(program, context, jump=false){
+  const run=cancel();
+  clear(program);scriptError='';mode=context;phase='render';
+  diagnostics('Rendering…');
+  if(jump) $('screen').focus();
+  try{
+    const accepted=await playDocument(d,program,publish,delay,()=>seq===run);
+    if(seq!==run||!accepted)return;
+    phase='ready';
+    diagnostics('Rendered in LVGL. No model calls.');
+  }catch(error){
+    if(seq!==run)return;
+    phase='invalid';
+    scriptError=error.message;
+    diagnostics(scriptError,true);
+    $('playground').open=true;
+    if(jump)source.focus();
+  }
+  update();
+}
+function showDesk(n=0,jump=false){
+  desk=n;
+  source.value=deskStages[n].source;
+  select.value='desk';
+  return render(source.value,'desk',jump);
+}
+function openEditor(){
+  $('playground').open=true;
+  source.focus();
+}
 function click(x,y){
-  if(pointer!==null)return;
+  if(pointer!==null||!Number.isFinite(x)||!Number.isFinite(y))return;
   d.point(x,y,true);d.point(x,y,false);update();
 }
+function setLevel(value){
+  const s=d.slider();
+  if(!s)return;
+  const level=Math.min(100,Math.max(0,Number(value)));
+  click(s.left+(s.right-s.left)*level/100,s.y);
+}
+function apply(){const a=d.action();if(a&&d.state().ready)click(a.x,a.y)}
 function locate(event){
   const r=screen.getBoundingClientRect();
   return [(event.clientX-r.left)*480/r.width,(event.clientY-r.top)*360/r.height];
@@ -75,9 +143,10 @@ function release(){
 }
 function failure(error){
   console.error(error);phase='error';
-  copy('Simulator unavailable','Try the walkthrough.','The simulator could not start. Watch the 58-second desktop demo or reload to try again.','Reload');
+  text('UNAVAILABLE','Try the walkthrough.','The simulator did not start. Watch the desktop demo or reload.','Reload');
   $('next').onclick=()=>location.reload();
   $('reset').disabled=true;
+  $('run').disabled=true;
 }
 async function boot(){
   const response=await fetch('panel.wasm');if(!response.ok)throw Error('WASM unavailable');
@@ -102,22 +171,38 @@ async function boot(){
     if(event.pointerId===pointer){lastPoint=[0,0];release()}
   };
   screen.onkeydown=e=>{
-    if(['ArrowLeft','ArrowRight'].includes(e.key)&&d.state().level>=0){
-      e.preventDefault();
-      const level=Math.max(0,Math.min(100,d.state().level+(e.key==='ArrowLeft'?-5:5)));
-      click(40+level*4,172);
+    const state=d.state();
+    if(['ArrowLeft','ArrowRight'].includes(e.key)&&state.level>=0){
+      e.preventDefault();setLevel(state.level+(e.key==='ArrowLeft'?-5:5));
     }
-    if(e.key==='Enter'&&!e.repeat&&d.state().ready){e.preventDefault();click(160,298)}
+    if(e.key==='Enter'&&!e.repeat&&state.ready){e.preventDefault();apply()}
   };
-  $('preset').onclick=()=>click(320,172);
+  $('value').oninput=e=>setLevel(e.currentTarget.valueAsNumber);
+  $('accessibleApply').onclick=apply;
+  for(const link of document.querySelectorAll('a[href="#playground"]'))link.onclick=e=>{e.preventDefault();openEditor()};
   $('reset').disabled=false;
-  $('reset').onclick=()=>start().catch(failure);
+  $('reset').onclick=()=> mode==='drill'?showDesk().catch(failure):startRecovery().catch(failure);
   $('next').onclick=()=>{
-    if(phase==='open')disconnect();
-    else if(phase==='failed')start(true).catch(failure);
-    else if(phase==='ready'&&!d.state().commits)click(160,298);
-    else if(phase==='ready')start().catch(failure);
+    if(phase==='invalid'||(mode==='editor'&&phase==='ready'))openEditor();
+    else if(mode==='desk'&&phase==='ready')showDesk((desk+1)%deskStages.length).catch(failure);
+    else if(phase==='open')disconnect?.();
+    else if(phase==='failed')startRecovery(true).catch(failure);
+    else if(mode==='drill'&&phase==='ready'&&!d.state().commits)apply();
+    else if(mode==='drill'&&phase==='ready')startRecovery().catch(failure);
   };
-  await start();
+  $('watch').onclick=e=>{
+    if(!movie.showModal)return;
+    e.preventDefault();movie.showModal();video.play().catch(()=>{});
+  };
+  movie.onclose=()=>video.pause();
+  $('close').onclick=()=>movie.close();
+  movie.onclick=e=>{if(e.target===movie)movie.close()};
+  for(const [id, fixture] of Object.entries({...examples,recovery}))select.add(new Option(fixture.name,id));
+  select.onchange=()=>{if(select.value)source.value=select.value==='recovery'?recovery.source:examples[select.value].source;diagnostics('Ready to render this source.')};
+  source.oninput=()=>diagnostics(source.value===docSource?'Showing this source.':'Edits not rendered yet.');
+  $('run').disabled=false;
+  $('run').onclick=()=>render(source.value,'editor',true);
+  updateText('subset',subset);
+  await showDesk();
 }
 boot().catch(failure);

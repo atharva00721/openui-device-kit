@@ -62,3 +62,52 @@ video{width:100%;max-height:78vh;display:block}
  details{margin-top:16px}.bezel{height:25px;font-size:9px}.base span{font-size:8px}.bezel i{width:8px;height:8px}footer{align-items:baseline}dd{font-size:24px}
 }
 @media(max-width:365px){.film span{display:none}.actions{gap:7px}.actions button{font-size:14px;padding:0 10px}}
+
+[hidden]{display:none!important}
+.eyebrow{display:block;color:#16664e;font:600 11px var(--mono);letter-spacing:.14em;margin:0 0 11px}
+.intro{padding-top:33px;padding-bottom:28px}
+h1{font-size:clamp(43px,5.9vw,72px)}
+.intro,.lab{gap:clamp(33px,5.6vw,74px)}
+.intro p{align-self:end;margin-bottom:3px}
+.guide p{min-height:3.2em}
+.actions{flex-wrap:wrap;margin:18px 0;gap:14px}
+.quiet{min-height:44px;display:inline-flex;align-items:center;color:#365e52;font-weight:650;font-size:14px;text-decoration:none;padding:0 4px}
+.quiet:hover{text-decoration:underline}
+.input{display:flex;align-items:center;gap:10px;margin:2px 0 15px}
+.input label{font-size:13px;color:var(--soft);font-weight:550;white-space:nowrap}
+.input input{accent-color:#187456;margin:0;min-height:32px;width:min(240px,100%);touch-action:pan-y}
+.native-actions{display:flex;gap:8px;flex-wrap:wrap}
+.native-actions:has(button:not([hidden])){margin:0 0 16px}
+.native-actions button{min-height:36px;padding:0 12px;font-size:13px}
+#playground{scroll-margin:20px;margin-top:26px}
+#incoming{margin-top:0;border-top:0}
+.summary-note{font-size:13px;color:var(--soft);font-weight:400}
+.editor{font-size:14px;padding-bottom:24px}
+.editor-top,.editor-bottom{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.editor-top{margin:2px 0 18px}
+.editor label{display:block;margin:0 0 6px;font-weight:620}
+.editor select,.editor textarea{color:var(--ink);background:#fcfcf8;border:1px solid #b5bfb6;border-radius:7px;max-width:100%}
+.editor select{min-height:40px;padding:0 10px;font:inherit}
+.editor textarea{min-height:158px;width:100%;resize:vertical;font:14px/1.65 var(--mono);padding:12px 15px;tab-size:2}
+.editor :is(select,textarea):focus{outline:3px solid #008967;outline-offset:2px}
+.editor-bottom{justify-content:flex-start}
+.editor-bottom span,.editor-top p{font-size:13px;color:var(--soft)}
+.editor .diagnostic{max-width:none;margin:8px 0;color:#265b48;font-size:14px;overflow-wrap:anywhere}
+.editor .diagnostic.bad{color:#a33929}
+.primary{background:var(--ink);color:white;border-color:var(--ink)}
+.primary:hover:not(:disabled){background:#275343}
+@media(max-width:735px){
+ .intro{padding:19px 0 18px}.eyebrow{font-size:10px;margin-bottom:8px}
+ h1{font-size:clamp(33px,9vw,46px)}.intro p{margin-top:10px}
+ .guide p{min-height:0}.actions{gap:10px}.actions #next{flex:auto}
+ .editor select,.editor textarea{font-size:16px}.editor-top{gap:6px}
+ .summary-note{font-size:11px;line-height:1.3}.summary-note:empty{display:none}
+ .input label{white-space:normal}.input input{min-height:40px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+body:not([data-mode="drill"]) dl{grid-template-columns:1fr 1fr}
+body:not([data-mode="drill"]) dl>div:first-child{display:none}
+body[data-mode="editor"] #openEditor{display:none}
+.intro-info{align-self:end}.mobile-edit{display:none}
+@media(max-width:735px){.mobile-edit{display:inline-flex;min-height:36px;margin-top:5px;padding-left:0}.guide #openEditor{display:none}}
+@media(max-width:400px){.film span{display:none}.film,.brand{font-size:13px}.film{padding:0 7px}}

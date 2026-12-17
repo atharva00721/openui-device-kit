@@ -1,5 +1,5 @@
 import { WASI } from '@bjorn3/browser_wasi_shim';
-import { demoProgram } from './renderer.mjs';
+import { decoder, demoProgram } from './renderer.mjs';
 import { renderSSE } from './live-web.mjs';
 
 const encode = new TextEncoder();
@@ -23,6 +23,8 @@ export async function panel(bytes) {
     return { level, ready, applied, commits, failed, touched };
   }
   const point = (x,y,down) => send('POINTER|'+Math.round(x)+'|'+Math.round(y)+'|'+Number(down));
+  const slider=()=>host.readState(6)<0?null:{left:host.readState(6),right:host.readState(7),y:host.readState(8)};
+  const action=()=>host.readState(9)<0?null:{x:host.readState(9),y:host.readState(10)};
   function tick(ms, rgba) {
     if (!host.tick(ms)) return false;
     const pixels = new Uint16Array(host.memory.buffer, host.fb(), 480 * 360);
@@ -35,7 +37,7 @@ export async function panel(bytes) {
     }
     return true;
   }
-  return { send, state, point, tick };
+  return { send, state, point, tick, slider, action };
 }
 
 // The same streaming decoder as desktop mode; the operator chooses when the fixture disconnects.
@@ -66,5 +68,41 @@ export async function drill(device, retry, cut, onSource, pause, current) {
     if (current()) device.send('FAIL');
     if (retry || error.message!=='Stream ended without [DONE]') throw error;
     return 'failed';
+  }
+}
+
+/**
+ * Preflight the entire author-supplied document. Only supported OpenUI nodes
+ * can reach the native bridge. Never leave a previous Apply button armed
+ * after a rejected render.
+ */
+export async function playDocument(device, input, onSource, pause, current) {
+  device.send('RESET');
+  const program=input.trim().replace(/\r\n?/g,'\n');
+  try {
+    if(!program)throw Error('Enter a short OpenUI document before rendering.');
+    if(program.length>8192)throw Error('Keep OpenUI source under 8,192 characters.');
+    if(program.startsWith('```'))throw Error('Paste OpenUI source only, without markdown fences.');
+    decoder()(program,true);
+    const lines=program.split('\n');
+    const stream=new ReadableStream({
+      async start(controller){
+        for(let i=0;i<lines.length;i++){
+          if(!current()){controller.close();return}
+          const event={choices:[{delta:{content:lines[i]+'\n'},finish_reason:i===lines.length-1?'stop':null}]};
+          controller.enqueue(encode.encode('data: '+JSON.stringify(event)+'\n\n'));
+          if(i<lines.length-1)await pause(lines.length>12?60:135);
+        }
+        controller.enqueue(encode.encode('data: [DONE]\n\n'));
+        controller.close();
+      }
+    });
+    await renderSSE(new Response(stream,{headers:{'Content-Type':'text/event-stream'}}),(frame,source)=>{
+      if(current()){device.send(frame);onSource(source)}
+    });
+    return current();
+  }catch(error){
+    if(current())device.send('FAIL');
+    throw Error(error.message==='Incomplete or invalid OpenUI program'?'Invalid or incomplete OpenUI. Check names, quotes, closing brackets, and any missing references.':error.message);
   }
 }

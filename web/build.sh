@@ -18,6 +18,7 @@ make -s -j"${JOBS:-4}"
 npm ci --ignore-scripts --no-fund --no-audit
 node_modules/.bin/esbuild app.mjs --bundle --minify --platform=browser --format=esm --outfile=site/app.js
 node smoke.mjs
+node playground-smoke.mjs
 bash notices.sh
 if [[ $# -gt 0 ]]; then
   cp "$1" site/demo.mp4

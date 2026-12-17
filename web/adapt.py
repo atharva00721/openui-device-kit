@@ -18,7 +18,8 @@ extern "C" {
   int readState(int k){
     switch(k){case 0:return control?lv_slider_get_value(control):-1;case 1:return ready;
               case 2:return applied;case 3:return commits;case 4:return failed;
-              case 5:return !current_level.empty() && levels.count(current_level) && levels.at(current_level).touched;}
+              case 5:return !current_level.empty() && levels.count(current_level) && levels.at(current_level).touched;
+              case 6:case 7:case 8:case 9:case 10:return hitCoordinate(k-6);}
     return -1;
   }
   uint16_t* fb(){return frame;}

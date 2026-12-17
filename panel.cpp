@@ -23,7 +23,7 @@ static std::vector<std::vector<std::string>> next, current;
 struct LevelState {int value; bool touched;};
 static std::map<std::string,LevelState> levels;
 static std::string current_level;
-static lv_obj_t *control=nullptr,*level_label=nullptr,*status=nullptr;
+static lv_obj_t *control=nullptr,*level_label=nullptr,*status=nullptr,*apply_control=nullptr;
 static int applied=-1, commits=0;
 static lv_color_t color(unsigned v){return lv_color_hex(v);}
 static void flush(lv_display_t* d,const lv_area_t* a,uint8_t* pixels){
@@ -65,13 +65,124 @@ static void on_apply(lv_event_t*){
   if(status)lv_label_set_text(status,("SIMULATOR SET TO "+std::to_string(applied)+"%").c_str());
   std::cout<<"APPLIED "<<applied<<"\n"<<std::flush;
 }
+// Composed documents use LVGL flex containers instead of fixed desktop rows.
+static void flex(lv_obj_t* o,bool row,int gap){
+  lv_obj_set_layout(o,LV_LAYOUT_FLEX);
+  lv_obj_set_flex_flow(o,row?LV_FLEX_FLOW_ROW:LV_FLEX_FLOW_COLUMN);
+  lv_obj_set_flex_align(o,LV_FLEX_ALIGN_START,LV_FLEX_ALIGN_START,LV_FLEX_ALIGN_START);
+  lv_obj_set_style_pad_row(o,gap,0);lv_obj_set_style_pad_column(o,gap,0);
+}
+static void child_width(lv_obj_t* o,bool row){
+  lv_obj_set_width(o,row?0:lv_pct(100));
+  if(row)lv_obj_set_flex_grow(o,1);
+}
+static lv_obj_t* plain(lv_obj_t* p){
+  auto* o=lv_obj_create(p);lv_obj_remove_style_all(o);
+  lv_obj_remove_flag(o,LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_remove_flag(o,LV_OBJ_FLAG_CLICKABLE);
+  return o;
+}
+static void text_width(lv_obj_t* o,int width){
+  lv_obj_set_width(o,width);lv_label_set_long_mode(o,LV_LABEL_LONG_DOT);
+}
+static void composed(lv_obj_t* screen){
+  auto* viewport=plain(screen);lv_obj_set_pos(viewport,22,76);lv_obj_set_size(viewport,436,H-86);
+  lv_obj_add_flag(viewport,LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_set_scroll_dir(viewport,LV_DIR_VER);
+  lv_obj_set_scrollbar_mode(viewport,LV_SCROLLBAR_MODE_AUTO);
+  flex(viewport,false,0);
+  std::vector<std::pair<lv_obj_t*,bool>> parents{{viewport,false}};
+  for(size_t i=1;i<current.size();i++){
+    const auto& f=current[i];if(f.empty())continue;
+    auto [p,row]=parents.back();
+    if(f[0]=="GROUP"&&f.size()==5&&parents.size()<8){
+      auto* o=plain(p);child_width(o,row);lv_obj_set_height(o,LV_SIZE_CONTENT);
+      const bool child_row=f[2]=="row";
+      const int gap=std::clamp(std::atoi(f[3].c_str()),0,24);
+      if(f[1]=="Card"){
+        lv_obj_set_style_pad_all(o,9,0);
+        if(f[4]!="ghost"){
+          lv_obj_set_style_bg_color(o,color(0x1c2837),0);
+          lv_obj_set_style_bg_opa(o,LV_OPA_COVER,0);
+        }
+        if(f[4]=="outline"){
+          lv_obj_set_style_border_color(o,color(0x344659),0);
+          lv_obj_set_style_border_width(o,1,0);
+        }
+        lv_obj_set_style_radius(o,10,0);
+      }
+      flex(o,child_row,gap);parents.emplace_back(o,child_row);
+    }else if(f[0]=="CLOSE"&&parents.size()>1){
+      parents.pop_back();
+    }else if(f[0]=="TEXT"&&f.size()==3){
+      const auto* font=f[2]=="2"?&lv_font_montserrat_28:f[2]=="1"?&lv_font_montserrat_18:LV_FONT_DEFAULT;
+      auto* o=label(p,f[1],0,0,0xeaf2f8,font);child_width(o,row);lv_label_set_long_mode(o,LV_LABEL_LONG_WRAP);
+    }else if(f[0]=="READOUT"&&f.size()==4){
+      auto* o=plain(p);child_width(o,row);lv_obj_set_height(o,46);
+      auto* title=label(o,f[1],0,1,0x9eb2c6);text_width(title,lv_pct(100));
+      auto* val=label(o,f[2]+f[3],0,18,0xeaf2f8,&lv_font_montserrat_18);text_width(val,lv_pct(100));
+    }else if(f[0]=="LEVEL"&&f.size()==4&&!control){
+      auto* o=plain(p);child_width(o,row);lv_obj_set_height(o,48);
+      current_level=f[1];const int initial=std::clamp(std::atoi(f[3].c_str()),0,100);
+      auto [iter,inserted]=levels.try_emplace(current_level,LevelState{initial,false});
+      if(!inserted&&!iter->second.touched)iter->second.value=initial;
+      auto* title=label(o,f[2],2,2,0xa8bdd1);text_width(title,lv_pct(75));
+      level_label=label(o,std::to_string(iter->second.value)+"%",0,0,0x7deac7);
+      lv_obj_align(level_label,LV_ALIGN_TOP_RIGHT,-3,2);
+      control=lv_slider_create(o);lv_obj_set_size(control,lv_pct(93),9);
+      lv_obj_align(control,LV_ALIGN_BOTTOM_MID,0,-10);
+      lv_slider_set_range(control,0,100);lv_slider_set_value(control,iter->second.value,LV_ANIM_OFF);
+      lv_obj_set_style_bg_color(control,color(0x7deac7),LV_PART_INDICATOR);
+      lv_obj_set_style_bg_color(control,color(0x7deac7),LV_PART_KNOB);
+      lv_obj_add_event_cb(control,on_level,LV_EVENT_VALUE_CHANGED,nullptr);
+    }else if(f[0]=="HISTORY"&&f.size()>2){
+      auto* o=plain(p);child_width(o,row);lv_obj_set_height(o,58);
+      auto* title=label(o,f[1],2,1,0xa8bdd1);text_width(title,lv_pct(100));
+      auto* chart=lv_chart_create(o);lv_obj_set_pos(chart,0,19);lv_obj_set_size(chart,lv_pct(100),36);
+      lv_obj_set_style_bg_opa(chart,LV_OPA_TRANSP,0);lv_obj_set_style_border_width(chart,0,0);
+      lv_obj_set_style_pad_all(chart,0,0);lv_chart_set_div_line_count(chart,0,0);
+      lv_chart_set_type(chart,LV_CHART_TYPE_BAR);lv_chart_set_point_count(chart,(uint32_t)f.size()-2);
+      lv_chart_set_range(chart,LV_CHART_AXIS_PRIMARY_Y,0,100);
+      auto* series=lv_chart_add_series(chart,color(0x7deac7),LV_CHART_AXIS_PRIMARY_Y);
+      for(size_t j=2;j<f.size();j++)lv_chart_set_next_value(chart,series,std::clamp(std::atoi(f[j].c_str()),0,100));
+    }else if((f[0]=="APPLY"||f[0]=="INERT")&&f.size()==2){
+      const bool is_apply=f[0]=="APPLY"&&!apply_control;
+      const bool active=is_apply&&ready;
+      auto* o=lv_button_create(p);child_width(o,row);lv_obj_set_height(o,34);
+      lv_obj_set_style_bg_color(o,color(active?0x7deac7:0x2c3c4d),0);
+      lv_obj_set_style_pad_hor(o,8,0);
+      auto* txt=label(o,is_apply&&!ready?(failed?"Apply locked":"Waiting for stream"):f[1],0,0,active?0x101723:0xa8bdd1);
+      text_width(txt,lv_pct(100));lv_obj_set_style_text_align(txt,LV_TEXT_ALIGN_CENTER,0);
+      lv_obj_center(txt);if(!active)lv_obj_add_state(o,LV_STATE_DISABLED);
+      if(is_apply){apply_control=o;lv_obj_add_event_cb(o,on_apply,LV_EVENT_CLICKED,nullptr);}
+    }
+  }
+}
+// Geometry uses actual widgets (including nesting and scroll offset), never a
+// fixture-specific set of coordinates. The WASM host exposes these indices.
+static int hitCoordinate(int k){
+  if(k<0||k>4)return -1;
+  auto* obj=k<=2?control:apply_control;
+  if(!obj)return -1;
+  lv_area_t a;lv_obj_get_coords(obj,&a);
+  const int x=(a.x1+a.x2)/2, y=(a.y1+a.y2)/2;
+  if(x<0||x>=W||y<0||y>=H)return -1;
+  for(auto* parent=lv_obj_get_parent(obj);parent;parent=lv_obj_get_parent(parent)){
+    lv_area_t clip;lv_obj_get_content_coords(parent,&clip);
+    if(x<clip.x1||x>clip.x2||y<clip.y1||y>clip.y2)return -1;
+  }
+  switch(k){case 0:return a.x1;case 1:return a.x2;case 2:return y;case 3:return x;default:return y;}
+}
 static void render(){
   auto* screen=lv_screen_active(); lv_obj_clean(screen);lv_obj_remove_flag(screen,LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_set_style_bg_color(screen,color(0x101723),0);
-  control=level_label=status=nullptr;current_level.clear();
+  control=level_label=status=apply_control=nullptr;current_level.clear();
   label(screen,"SPECTRE / OPENUI ON LVGL",22,15,0x7deac7);
   status=label(screen,failed?"STREAM FAILED":ready?"STREAM COMPLETE":"RECEIVING OPENUI",305,15,failed?0xff9a84:0x92a4b8);
-  label(screen,banner,21,36,0xecf4fb,&lv_font_montserrat_28);
+  auto* heading=label(screen,banner,21,36,0xecf4fb,&lv_font_montserrat_28);text_width(heading,438);
+  if(!current.empty()&&!current[0].empty()&&current[0][0]=="COMPOSE"){
+    composed(screen);lv_obj_update_layout(screen);return;
+  }
   int y=77;
   for(const auto& f:current){
     if(f[0]=="READOUT"&&f.size()==4&&y+54<H){
@@ -103,9 +214,10 @@ static void render(){
       lv_obj_set_style_bg_color(o,color(ready?0x7deac7:0x2c3c4d),0);
       auto* txt=label(o,failed?"Apply locked":ready?f[1]:"Waiting for stream",0,0,ready?0x101723:0xa8bdd1);
       lv_obj_center(txt);if(!ready)lv_obj_add_state(o,LV_STATE_DISABLED);
-      lv_obj_add_event_cb(o,on_apply,LV_EVENT_CLICKED,nullptr);y+=41;
+      apply_control=o;lv_obj_add_event_cb(o,on_apply,LV_EVENT_CLICKED,nullptr);y+=41;
     }
   }
+  lv_obj_update_layout(screen);
 }
 static void input(std::string line){
   std::stringstream ss(line); std::vector<std::string> f;
@@ -133,8 +245,10 @@ static void input(std::string line){
     banner="Waiting for OpenUI";next.clear();current.clear();render();
   }else if(f[0]=="STATE"){
     std::cout<<"STATE "<<(control?lv_slider_get_value(control):-1)<<" "<<ready<<" "<<applied<<" "<<commits<<"\n"<<std::flush;
+  }else if(f[0]=="GEOMETRY"){
+    std::cout<<"GEOMETRY";for(int k=0;k<5;k++)std::cout<<" "<<hitCoordinate(k);std::cout<<"\n"<<std::flush;
   }else if(f[0]=="QUIT")std::exit(0);
-  else if(next.size()<8)next.push_back(f);
+  else if(next.size()<80)next.push_back(f);
 }
 int main(int argc,char** argv){
   if(argc>1)output=argv[1];lv_init();
