@@ -1,7 +1,10 @@
-# Spectre Panel SDK 0.1.0
+# OpenUI Device Kit
 
-A reusable C++17 renderer library for LVGL. Embed it in your own display host
-with the versioned CMake target `Spectre::Panel`. The host provides input, ticks
+An independent toolkit built on OpenUI Lang and LVGL.
+
+The reusable C++17 SDK (v0.1.0) turns validated layout snapshots into native
+widgets. Embed it in your display host with the versioned CMake target
+`Spectre::Panel`. The host provides input, ticks
 and frame data; the library renders native widgets and emits typed local
 action events. It does not require Desk, Node.js, the browser, or a model.
 
@@ -19,7 +22,7 @@ It shows what needs a decision, what is blocked on CI, and what finished. Each
 fresh item opens its exact source context. Duplicate events are ignored, and
 stale items move out of the actionable queue.
 
-To try this branch locally, use Node.js 22+, npm, Git, GNU Make, Python 3 with
+To try the browser example locally, use Node.js 22+, npm, Git, GNU Make, Python 3 with
 pip, and curl. From the repository root:
 
 ```sh
@@ -48,7 +51,8 @@ run links. It does not populate the browser demo. See the
 
 The [existing production demo](https://spectre-panel.vercel.app/) and
 [58-second recovery recording](https://spectre-panel.vercel.app/demo.mp4)
-show earlier versions of the display lab, not this branch's Needs me example.
+may lag the source here. The recovery recording shows an earlier version of
+the display lab. For the current Needs me example, use the local instructions above.
 
 ## Try the failure drill (no key)
 

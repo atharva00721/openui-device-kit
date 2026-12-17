@@ -1,6 +1,6 @@
 # ESP32-S3 headless reference firmware
 
-The ESP-IDF reference hosts the same Spectre Panel SDK as Linux and WASM.
+The ESP-IDF reference hosts the same OpenUI Device Kit C++ SDK as Linux and WASM.
 The Mac parses OpenUI Lang with the official JS parser and sends bounded
 Spectre Frame V1 snapshots over native USB CDC. ESP32-S3 owns the LVGL tree,
 timers, local edit state, and Apply gate. This profile counts native LVGL
@@ -107,7 +107,7 @@ A USB drop cancels a held pointer rather than synthesizing a click.
 ## Verify
 
 The desktop test runs the ESP receiver with real LVGL. Configure the SDK
-development pkg-config path and point CMake at an installed Spectre SDK:
+development pkg-config path and point CMake at an installed C++ SDK:
 
 ```sh
 cmake -S firmware/tests -B /tmp/spectre-serial-test -DCMAKE_PREFIX_PATH=/path/to/stage-sdk

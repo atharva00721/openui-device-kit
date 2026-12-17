@@ -1,4 +1,4 @@
-# Spectre Panel SDK 0.1.0
+# C++ SDK · OpenUI Device Kit 0.1.0
 
 A C++17 LVGL renderer library for progressively delivered, declarative UI.
 It consumes bounded **Spectre Frame V1** snapshots. It does not parse OpenUI
@@ -22,7 +22,7 @@ in an LVGL CMake package or use upstream LVGL's installed `lvgl.pc`.
 Example with a locally installed LVGL:
 
 ```sh
-# Run from the Spectre repo root. Skip if lvgl.pc is already on pkg-config's path.
+# Run from the repository root. Skip if lvgl.pc is already on pkg-config's path.
 export PKG_CONFIG_PATH="/path/to/lvgl/share/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
 cmake -S . -B build-sdk -DSPECTRE_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release
 cmake --build build-sdk -j4

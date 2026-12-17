@@ -1,6 +1,6 @@
-# Composing a Spectre Desk screen
+# Composing a layout in OpenUI Device Kit
 
-Spectre renders **one active native LVGL screen** at a time. Each screen is an
+The toolkit renders **one active native LVGL screen** at a time. Each screen is an
 OpenUI Lang document. Switch documents to load another widget tree; this is not
 multiple physical displays or persistent navigation state.
 

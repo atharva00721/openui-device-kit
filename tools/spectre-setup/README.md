@@ -1,4 +1,4 @@
-# Device setup
+# Device setup · OpenUI Device Kit
 
 Run from the repository root with Node.js 22+:
 

@@ -29,7 +29,7 @@ lines, reset into download mode, or run a flash command to identify it.
 ## 2. Build and inspect offline
 
 Activate ESP-IDF **v5.4.4** with ESP32-S3 tools. No target needs to be plugged
-in for these commands. From the Spectre checkout:
+in for these commands. From the repository checkout:
 
 ```sh
 git rev-parse HEAD
