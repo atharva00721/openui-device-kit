@@ -21,8 +21,14 @@ const view={phase:'idle',source:'',level:-1,ready:false,applied:-1,commits:0,geo
 let releaseStream=null,closing=false;
 function send(line){if(panel.stdin.writable)panel.stdin.write(line);}
 panel.stdin.on('error',()=>{});
-const state=()=>send('STATE\nGEOMETRY\n');
+const waiters=[];
+function state(){
+  if(!panel.stdin.writable)return Promise.resolve();
+  send('STATE\nGEOMETRY\n');
+  return new Promise(resolve=>waiters.push(resolve));
+}
 const lines=createInterface({input:panel.stdout});
+lines.on('close',()=>{while(waiters.length)waiters.shift()();});
 lines.on('line',line=>{
   // Mirror literal native stdout, not an imitation or a claimed callback.
   console.log(line);
@@ -33,7 +39,7 @@ lines.on('line',line=>{
     if(view.phase==='ready'&&commits>0)view.phase='applied';
   }
   const g=/^GEOMETRY ((?:-?\d+)(?: -?\d+)*)$/.exec(line);
-  if(g)view.geometry=g[1].split(' ').map(Number);
+  if(g){view.geometry=g[1].split(' ').map(Number);waiters.shift()?.();}
   if(m||/^APPLIED \d+$/.test(line)){
     if(view.terminal.at(-1)!==line)view.terminal.push(line);
     if(view.terminal.length>10)view.terminal.shift();
@@ -54,10 +60,18 @@ async function start(retry){
   view.source='';
   if(!retry)view.terminal=[];
   send(retry?'RETRY\n':'RESET\n');state();
+  let readyToCut=null;
+  const cutReady=retry?null:new Promise(resolve=>{readyToCut=resolve;});
+  const onAbort=()=>{readyToCut?.();};
+  stop.signal.addEventListener('abort',onAbort,{once:true});
   try{
     await playJudgeStream({retry,signal:stop.signal,onFrame(frame,text){
-      view.source=text;send(frame);state();
-    },untilCut(){
+      view.source=text;send(frame);
+      const synced=state();
+      if(!retry&&readyToCut&&frame.includes('APPLY|')){const done=readyToCut;readyToCut=null;synced.then(done);}
+    },async untilCut(){
+      await cutReady;
+      if(stop.signal.aborted)throw stop.signal.reason;
       view.phase='cuttable';
       return new Promise((resolve,reject)=>{
         const cancel=()=>{releaseStream=null;reject(stop.signal.reason)};
@@ -66,12 +80,17 @@ async function start(retry){
         releaseStream=()=>{releaseStream=null;stop.signal.removeEventListener('abort',cancel);resolve();};
       });
     }});
-    view.phase='ready';state();
+    await state();
+    if(stop.signal.aborted)return;
+    view.phase='ready';
   }catch(error){
     if(stop.signal.aborted)return;
-    send('FAIL\n');state();
+    send('FAIL\n');await state();
+    if(stop.signal.aborted)return;
     if(!retry&&/without \[DONE\]/.test(error.message))view.phase='interrupted';
     else {view.phase='error';console.error('Judge stream:',error.message);}
+  }finally{
+    stop.signal.removeEventListener('abort',onAbort);
   }
 }
 const html=`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
