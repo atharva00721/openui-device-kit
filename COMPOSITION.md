@@ -21,6 +21,19 @@ Replace `focus` with `overview` to load the two-column, read-only example.
 Edit the title, reorder the cards, or change the readout values and replay the
 file. Rows and columns are native LVGL flex layouts.
 
+### More composed examples
+
+Choose these by name in the local Playground picker or preview an exact source
+document from the repository. For example, run `npm start -- examples/audio-booth.oui`.
+
+| Example | What it demonstrates |
+| --- | --- |
+| [Warehouse dispatch handoff](examples/dispatch-handoff.oui) | Readouts and progress side by side, a sample shift notice, and a read-only manifest table. |
+| [Podcast booth monitor](examples/audio-booth.oui) | A local slider and two separately named buttons. Apply updates the simulator; Save preset is visibly disabled. |
+| [Print proof station](examples/print-proof.oui) | Color-coded plate checks beside a bleed readout and a monospace job ticket. |
+| [Museum visit planner](examples/museum-visit.oui) | A numbered itinerary in one column, timing in the other, and two disabled navigation placeholders. |
+| [Greenhouse light plan](examples/greenhouse-light.oui) | An interactive light setting beside a static sample schedule. No hardware is connected. |
+
 ## Supported syntax
 
 - `root = Panel(title, widgets)` is the original compact panel. It fits at

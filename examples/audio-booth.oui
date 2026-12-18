@@ -1,0 +1,8 @@
+root = Stack([mode, monitor, peaks], "column", "s", "PODCAST BOOTH")
+mode = Callout("info", "Rehearsal only", "Adjust the monitor setting locally. No audio is recorded.")
+monitor = Card([level, controls], "outline", "column", "s")
+level = Level("Monitor level", 36)
+controls = Buttons([apply, save], "row")
+apply = Button("Apply monitor level", @ApplyLevel(), "primary")
+save = Button("Save preset (disabled)")
+peaks = History("SAMPLE AUDIO PEAKS", [15, 26, 39, 34, 52, 41, 30, 36])

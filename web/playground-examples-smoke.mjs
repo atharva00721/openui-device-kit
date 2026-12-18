@@ -30,7 +30,14 @@ assert.deepEqual(Object.keys(EXAMPLES).sort(), expected, 'Picker must offer ever
 const device = await panel(readFileSync(new URL('site/panel.wasm', web)));
 const rgba = new Uint8ClampedArray(480 * 360 * 4);
 const pixels = new Set();
-const interactive = new Set(['renderer-judge', 'fan-settings']);
+const interactive = new Set(['renderer-judge', 'fan-settings', 'audio-booth', 'greenhouse-light']);
+const adjustedLevels = new Map([['audio-booth', [36, 68]], ['greenhouse-light', [58, 73]]]);
+function click(x, y) {
+  device.point(x, y, true);
+  device.tick(40, rgba);
+  device.point(x, y, false);
+  device.tick(40, rgba);
+}
 for (const [key, example] of Object.entries(EXAMPLES)) {
   const file = key === 'renderer-judge' ? 'renderer-judge/stream.oui' : `${key}.oui`;
   assert.equal(example.source, readFileSync(new URL(file, exampleDir), 'utf8').trim(), file);
@@ -44,6 +51,19 @@ for (const [key, example] of Object.entries(EXAMPLES)) {
   assert.equal(Boolean(device.action()), interactive.has(key), file);
   device.tick(100, rgba);
   pixels.add(createHash('sha256').update(rgba).digest('hex'));
+  if (adjustedLevels.has(key)) {
+    const [initial, target] = adjustedLevels.get(key);
+    assert.equal(device.state().level, initial, file);
+    const slider = device.slider();
+    click(slider.left + (slider.right - slider.left) * target / 100, slider.y);
+    const selected = device.state().level;
+    assert.ok(Math.abs(selected - target) <= 1, `${file}: selected ${selected}, expected ${target}`);
+    assert.equal(device.state().commits, 0, file);
+    const button = device.action();
+    click(button.x, button.y);
+    assert.equal(device.state().applied, selected, file);
+    assert.equal(device.state().commits, 1, file);
+  }
 }
 assert.equal(pixels.size, expected.length, 'Every gallery example must produce a distinct LVGL framebuffer');
 console.log(`All ${expected.length} exact picker sources streamed into distinct LVGL frames.`);

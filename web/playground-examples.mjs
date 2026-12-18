@@ -8,6 +8,11 @@ import releaseChecklist from '../examples/release-checklist.oui';
 import fanSettings from '../examples/fan-settings.oui';
 import incidentSummary from '../examples/incident-summary.oui';
 import serviceHandoff from '../examples/service-handoff.oui';
+import dispatchHandoff from '../examples/dispatch-handoff.oui';
+import audioBooth from '../examples/audio-booth.oui';
+import printProof from '../examples/print-proof.oui';
+import museumVisit from '../examples/museum-visit.oui';
+import greenhouseLight from '../examples/greenhouse-light.oui';
 
 const example = (label, source) => Object.freeze({ label, source: source.trim() });
 
@@ -19,6 +24,11 @@ export const EXAMPLES = Object.freeze({
   'fan-settings': example('Bench fan settings', fanSettings),
   'incident-summary': example('Sensor incident summary', incidentSummary),
   'service-handoff': example('Service handoff', serviceHandoff),
+  'dispatch-handoff': example('Warehouse dispatch handoff', dispatchHandoff),
+  'audio-booth': example('Podcast booth monitor', audioBooth),
+  'print-proof': example('Print proof station', printProof),
+  'museum-visit': example('Museum visit planner', museumVisit),
+  'greenhouse-light': example('Greenhouse light plan', greenhouseLight),
   components: example('Component preview', components),
   image: example('Inline PNG preview', image),
 });
