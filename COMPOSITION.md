@@ -33,6 +33,9 @@ document from the repository. For example, run `npm start -- examples/audio-boot
 | [Print proof station](examples/print-proof.oui) | Color-coded plate checks beside a bleed readout and a monospace job ticket. |
 | [Museum visit planner](examples/museum-visit.oui) | A numbered itinerary in one column, timing in the other, and two disabled navigation placeholders. |
 | [Greenhouse light plan](examples/greenhouse-light.oui) | An interactive light setting beside a static sample schedule. No hardware is connected. |
+| [Chess endgame study](examples/chess-study.oui) | A fixed-width diagram shows the occupied ranks, alongside the piece coordinates. White to move and mate in one (solution: Qg7#). This is a study card, not a chess engine. |
+| [Tide field notebook](examples/tide-notebook.oui) | Six fixed sample water heights shown as a chart, with the latest reading and sampling interval. Not a live feed or tide prediction. |
+| [Repair cafe bench card](examples/repair-cafe.oui) | Test results for a sample pocket radio are separate from the next diagnostic step. No claim that the fault was confirmed. |
 
 ## Supported syntax
 

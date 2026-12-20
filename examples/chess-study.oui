@@ -1,0 +1,7 @@
+root = Stack([turn, task, diagram, pieces], "column", "s", "MATE IN ONE")
+turn = Tag("White to move", null, "sm", "info")
+task = TextContent("Find one move that gives mate.", "small-heavy")
+diagram = CodeBlock("RANKS 8 TO 6", "    a b c d e f g h\n8   . . . . . . . k\n7   . . . . . . . .\n6   . . . . . K Q .")
+pieces = Card([key, note], "outline", "column", "s")
+key = TextContent("White: K f6, Q g6. Black: K h8.", "small-heavy")
+note = TextContent("Ranks 1 to 5 are empty. Lowercase k is Black.", "small")

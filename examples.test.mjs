@@ -57,3 +57,29 @@ test('composed examples exercise distinct native records and only explicit local
   assert.match(greenhouse, /^APPLY\|Apply locally$/m);
   assert.match(greenhouse, /^CODE\|SAMPLE CYCLE\|/m);
 });
+
+test('study, field log and repair card emit their native content without actions', () => {
+  const frame = id => execFileSync(process.execPath, [cli, 'frame', `examples/${id}.oui`], {
+    cwd: root, encoding: 'utf8', timeout: 5000,
+  });
+  const chess = frame('chess-study');
+  assert.match(chess, /^CODE\|RANKS 8 TO 6\|/m);
+  // Native code blocks transmit printable source as hex; verify the actual position.
+  const [, , ...ranks] = chess.split('\n').find(line => line.startsWith('CODE|')).split('|');
+  assert.deepEqual(ranks.map(line => Buffer.from(line, 'hex').toString('ascii').trim()), [
+    'a b c d e f g h', '8   . . . . . . . k', '7   . . . . . . . .', '6   . . . . . K Q .',
+  ]);
+  assert.match(chess, /^TAG\|White to move\|sm\|info$/m);
+  const tide = frame('tide-notebook');
+  assert.match(tide, /^READOUT\|LAST READING\|58\| cm$/m);
+  assert.match(tide, /^HISTORY\|STAFF GAUGE \/ CM\|18\|25\|39\|53\|61\|58$/m);
+  const repair = frame('repair-cafe');
+  assert.match(repair, /^TEXT\|Headphones: clear audio\.\|0$/m);
+  assert.match(repair, /^TEXT\|Speaker: audio cuts out\.\|0$/m);
+  assert.match(repair, /^TEXT\|Known-good lead: clear audio\.\|0$/m);
+  assert.match(repair, /Inspect the speaker lead/);
+  for (const doc of [chess, tide, repair]) {
+    assert.match(doc, /^END\|1$/m);
+    assert.doesNotMatch(doc, /^(?:LEVEL|APPLY)\|/m);
+  }
+});
