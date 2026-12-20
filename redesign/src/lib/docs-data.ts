@@ -466,16 +466,60 @@ s = Stat("Tests", "188")`,
         type: "heading",
         id: "properties",
         level: 2,
-        text: "Properties",
+        text: "Properties & validation",
       },
       {
         type: "table",
-        headers: ["Component", "Arguments", "Notes"],
+        headers: ["Component", "Arguments", "Notes & Constraints"],
         rows: [
           ["Card", '(children, variant?, direction?, gap?)', 'Variants: "outline", "card", "clear". Valid as root.'],
-          ["CardHeader", "(title)", "Renders a native heading label inside Card."],
-          ["Divider", "()", "Native thin horizontal rule; takes no arguments."],
+          ["CardHeader", "(title)", "Renders a native heading label inside Card. Printable ASCII."],
+          ["Divider", "()", "Native thin horizontal rule (DIVIDER); takes no arguments."],
         ],
+      },
+    ],
+  },
+  {
+    slug: "components/text",
+    category: "Components",
+    title: "Text & TextContent",
+    description:
+      "Native LVGL text labels with three compact typography scales for headers, body copy, and metadata.",
+    githubPath: "sdk/CONTRACT.md",
+    blocks: [
+      {
+        type: "preview",
+        title: "TextContent typography scales",
+        source: `root = Stack([Card([TextContent("SECTION LABEL", "small-heavy"), TextContent("Primary status message", "default"), TextContent("14:06 / SAMPLE TERMINAL", "small")], "outline", "column", "s")], "column", "s", "TYPOGRAPHY")`,
+      },
+      {
+        type: "heading",
+        id: "syntax",
+        level: 2,
+        text: "Syntax & positional arguments",
+      },
+      {
+        type: "table",
+        headers: ["Argument", "Type", "Default", "Required", "Description"],
+        rows: [
+          ["text", "string", "—", "Yes", "Printable ASCII string; no pipe (|) or newline characters"],
+          ["style", '"default" | "small" | "small-heavy"', '"default"', "No", "Maps to Frame V1 font index 0, 1, or 2"],
+        ],
+      },
+      {
+        type: "heading",
+        id: "wire-format",
+        level: 2,
+        text: "Wire format & constraints",
+      },
+      {
+        type: "code",
+        language: "text",
+        code: `TEXT|label|font   # font: 0 (default), 1 (heading/heavy), 2 (small)`,
+      },
+      {
+        type: "paragraph",
+        text: "Text and TextContent are read-only labels. In the 128×64 monochrome profile, the renderer measures text in real LVGL fonts and rejects overflow instead of clipping.",
       },
     ],
   },
@@ -585,6 +629,51 @@ condition = Col("Status", ["Ready", "Queued"])`,
       {
         type: "paragraph",
         text: "Table lays out rows as native labeled groups rather than an lv_table widget, and only renders complete validated tables. ListBlock / ListItem renders numbered text entries with optional subtitles (no images or actions).",
+      },
+    ],
+  },
+  {
+    slug: "components/image",
+    category: "Components",
+    title: "Image",
+    description:
+      "Bounded inline base64 PNG images decoded natively via LVGL LodePNG into panel-owned memory, with automatic alt-text fallback.",
+    githubPath: "sdk/CONTRACT.md",
+    blocks: [
+      {
+        type: "heading",
+        id: "syntax",
+        level: 2,
+        text: "Syntax & wire format",
+      },
+      {
+        type: "code",
+        language: "openui",
+        filename: "examples/image.oui",
+        code: `root = Card([h, img])
+h = CardHeader("Sensor emblem")
+img = Image("data:image/png;base64,iVBORw0KGgo...", "Sensor icon")`,
+      },
+      {
+        type: "code",
+        language: "text",
+        code: `IMAGE|alt|w|h|base64`,
+      },
+      {
+        type: "heading",
+        id: "bounds",
+        level: 2,
+        text: "Verified bounds & fallback",
+      },
+      {
+        type: "table",
+        headers: ["Constraint", "Limit", "Notes"],
+        rows: [
+          ["Source format", "data:image/png;base64,... only", "Remote URLs and local file paths are rejected"],
+          ["Decoded size", "≤ 3,000 bytes", "Base64 payload ≤ 4,000 bytes; record ≤ 4,080 bytes"],
+          ["Dimensions", "1–240 × 1–240 px", "Bounded to fit embedded RAM"],
+          ["Alt text", "1–64 ASCII bytes", "Rendered as a native label fallback if LodePNG decode fails"],
+        ],
       },
     ],
   },
@@ -720,6 +809,31 @@ task = Readout("CHECKS COMPLETE", 4, "/ 6")
 sound = Level("Alert level", 40)
 apply = Apply("Save alert level")
 step = Readout("ELAPSED SECONDS", 45, "s")`,
+      },
+    ],
+  },
+  {
+    slug: "guides/departures",
+    category: "Guides",
+    title: "Build Departures Board",
+    description:
+      "Read-only monochrome transit terminal board demonstrating atomic frame replacement.",
+    githubPath: "web/EXHIBITS.md",
+    blocks: [
+      {
+        type: "paragraph",
+        text: "Departures Board renders a compact, read-only schedule using nested Stack and Card rows with TextContent cells. Because it declares no Level or Apply controls, hosts can update it atomically via replace_read_only() — the prior confirmed board stays on screen until the new frame passes validation.",
+      },
+      {
+        type: "preview",
+        title: "Departures Board (Monochrome terminal)",
+        monochrome: true,
+        source: `root = Stack([stamp, headings, a, b, c], "column", "xs", "DEPARTURES")
+stamp = TextContent("14:06 / SAMPLE TERMINAL BOARD", "small")
+headings = Card([TextContent("TIME", "small-heavy"), TextContent("DESTINATION", "small-heavy"), TextContent("STATUS", "small-heavy")], "clear", "row", "s")
+a = Card([TextContent("14:12", "default"), TextContent("Harbor East", "default"), TextContent("Boarding", "default")], "outline", "row", "s")
+b = Card([TextContent("14:19", "default"), TextContent("Juniper", "default"), TextContent("On time", "default")], "outline", "row", "s")
+c = Card([TextContent("14:24", "default"), TextContent("Old Quarry", "default"), TextContent("On time", "default")], "outline", "row", "s")`,
       },
     ],
   },
@@ -959,11 +1073,13 @@ export const DOC_NAV: NavCategory[] = [
     items: [
       { title: "Overview", slug: "components" },
       { title: "Panel & Stack", slug: "components/panel-stack" },
-      { title: "Card & Divider", slug: "components/card" },
+      { title: "Card, CardHeader & Divider", slug: "components/card" },
+      { title: "Text & TextContent", slug: "components/text" },
       { title: "Readout, Stat & Metric", slug: "components/readout" },
       { title: "Badge & Progress", slug: "components/badge-progress" },
       { title: "History", slug: "components/history" },
-      { title: "Table & ListBlock", slug: "components/table" },
+      { title: "Table, Col & ListBlock", slug: "components/table" },
+      { title: "Image", slug: "components/image" },
       { title: "Level, Button & Apply", slug: "components/controls" },
     ],
   },
@@ -972,6 +1088,7 @@ export const DOC_NAV: NavCategory[] = [
     items: [
       { title: "Pump Bench", slug: "guides/pump-bench" },
       { title: "Spectre Desk", slug: "guides/spectre-desk" },
+      { title: "Departures Board", slug: "guides/departures" },
       { title: "Sensor Dashboards", slug: "guides/sensors" },
     ],
   },
