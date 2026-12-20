@@ -14,6 +14,10 @@ import printProof from '../examples/print-proof.oui';
 import museumVisit from '../examples/museum-visit.oui';
 import greenhouseLight from '../examples/greenhouse-light.oui';
 
+import chessStudy from '../examples/chess-study.oui';
+import tideNotebook from '../examples/tide-notebook.oui';
+import repairCafe from '../examples/repair-cafe.oui';
+
 const example = (label, source) => Object.freeze({ label, source: source.trim() });
 
 export const EXAMPLES = Object.freeze({
@@ -29,6 +33,9 @@ export const EXAMPLES = Object.freeze({
   'print-proof': example('Print proof station', printProof),
   'museum-visit': example('Museum visit planner', museumVisit),
   'greenhouse-light': example('Greenhouse light plan', greenhouseLight),
+  'chess-study': example('Chess endgame study', chessStudy),
+  'tide-notebook': example('Tide field notebook', tideNotebook),
+  'repair-cafe': example('Repair cafe bench card', repairCafe),
   components: example('Component preview', components),
   image: example('Inline PNG preview', image),
 });

@@ -1,0 +1,8 @@
+root = Stack([summary, series, method], "column", "s", "TIDE FIELD NOTEBOOK")
+summary = Stack([station, latest], "row", "s")
+station = Card([label, marker], "outline", "column", "xs")
+label = TextContent("North pier", "small-heavy")
+marker = Tag("Sample log", null, "sm", "info")
+latest = Readout("LAST READING", 58, " cm")
+series = History("STAFF GAUGE / CM", [18, 25, 39, 53, 61, 58])
+method = TextContent("Six samples, 20 minutes apart. Not a tide prediction.", "small")
