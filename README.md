@@ -25,6 +25,10 @@ npm start -- --fault-demo
 3. Click **Retry stream**. The same control arrives with a new **15%** default, but your **70%** edit survives.
 4. Click **Apply** once after completion. The process prints `APPLIED 70` for that local event. No API or hardware command is sent.
 
+## Try a pump telemetry replay
+
+What should a panel show when a pump stops sending readings? Run `npm start -- --pump-replay` after the native build above, then open the same local URL. A synthetic log pauses: the native display blanks the old pressure and flow, keeps the last sample time, and reports when readings return. No hardware or account needed. [Run it with your own synthetic log →](examples/pump-replay/)
+
 ## Use the CLI or embed the SDK
 
 From the repository root, after `npm ci --ignore-scripts`, run the bundled CLI directly:

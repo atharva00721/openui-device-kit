@@ -13,20 +13,24 @@ if (argv[0] === '--fault-demo') {
   const { runFaultDemo } = await import('./tools/renderer-judge/desktop.mjs');
   return runFaultDemo(env);
 } else {
+const pump=argv[0]==='--pump-replay';
+const pumpModule=pump?await import('./examples/pump-replay/replay.mjs'):null;
+if(pump&&argv.length>2)throw Error('Usage: npm start -- --pump-replay [local.json]');
+const pumpLog=pump?await pumpModule.readLog(argv[1]):null;
 const live=argv[0]==='--live';
 const fault=argv[0]==='--fault-demo';
 const setupMono=argv[0]==='--setup-mono-preview';
 const setupPreview=setupMono||argv[0]==='--setup-preview';
-const localFile=!!argv[0]&&!live&&!setupPreview;
+const localFile=!!argv[0]&&!live&&!setupPreview&&!pump;
 const previewWidth=setupMono?128:480,previewHeight=setupMono?64:360;
 if(setupPreview&&!argv[1])throw Error('Expected the validated local preview file.');
 const prompt=argv.slice(1).join(' ').trim();
 if(live&&!prompt)throw Error('Usage: npm start -- --live "Describe the panel"');
 const options=live?liveOptions(env):null;
-let programSource=(live||fault)?null:argv[0]?await readFile(argv[setupPreview?1:0],'utf8'):demoProgram;
+let programSource=(live||fault||pump)?null:argv[0]?await readFile(argv[setupPreview?1:0],'utf8'):demoProgram;
 const setupFrame=setupPreview?decoder()(programSource,true):null;
 const view={mode:setupPreview?'Validated local preview':'Replay',source:'',canReplay:!!programSource&&!setupPreview,canRetry:false,local:fault};
-let waitingForViewer=fault;
+let waitingForViewer=fault||pump;
 const cancel=new AbortController();
 const dir=await mkdtemp(join(tmpdir(),'spectre-panel-'));
 const file=join(dir,'frame.ppm');
@@ -62,6 +66,21 @@ const write=s=>{if(panel.stdin.writable)panel.stdin.write(s);};
 let sequence=0;
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 function showFrame(frame,source){view.source=source;write(frame);}
+async function playPump(){
+  const gen=++sequence;
+  view.canReplay=false;
+  try {
+    for(let sec=0;sec<=pumpLog.endSec;sec++){
+      if(gen!==sequence)return;
+      const snapshot=pumpModule.atSecond(pumpLog,sec);
+      const source=pumpModule.panelSource(snapshot);
+      write('RESET\n');showFrame(decoder()(source,true),source);
+      view.mode=snapshot.state+' / '+snapshot.nowUtc+' UTC';
+      if(sec<pumpLog.endSec)await pause(1000);
+    }
+    view.mode+=' / replay complete';view.canReplay=true;
+  }catch(error){failed(error);}
+}
 function failed(error){
   if(cancel.signal.aborted)return;
   write('FAIL\n');
@@ -115,7 +134,7 @@ const html=`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="vie
 *{box-sizing:border-box}body{min-height:100vh;display:grid;place-items:center;margin:0;background:#0b111b;color:#eaf2f8;font:16px system-ui}
 main{padding:25px;width:min(100vw,560px)}h1{font-size:38px;letter-spacing:-1.8px;margin:4px 0}
 p{color:#acbfd4;line-height:1.5;margin:8px 0 20px}small{color:#7deac7;font-weight:700;letter-spacing:2px}
-canvas{display:block;width:100%;height:auto;touch-action:${setupPreview?'pan-y':'none'};${setupMono?'image-rendering:pixelated;':''}border:1px solid #344659;border-radius:15px}
+canvas{display:block;width:100%;height:auto;touch-action:${setupPreview||pump?'pan-y':'none'};${setupMono?'image-rendering:pixelated;':''}border:1px solid #344659;border-radius:15px}
 button{margin-top:16px;background:#7deac7;color:#101723;border:0;border-radius:9px;padding:10px 16px;font:inherit;font-weight:700;cursor:pointer}
 button:disabled{opacity:.5;cursor:wait}output{margin-left:12px;color:#acbfd4}
 details{margin-top:16px;color:#acbfd4}summary{cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#7deac7;font-size:13px}
@@ -124,17 +143,17 @@ main.file-preview {width:min(100vw,1080px)}
 .file-preview details {order:-1;margin:0;padding:14px;border:1px solid #344659;border-radius:6px;background:#141d2a}
 .file-preview pre {font-size:16px;line-height:1.65}
 @media(max-width:650px){.file-preview .columns{grid-template-columns:1fr}.file-preview details{order:0}}
-</style><main class="${localFile?'file-preview':''}"><small>${setupPreview?'OPENUI RENDERER / LOCAL PREVIEW':'OPENUI RENDERER / LIVE SIMULATOR'}</small><h1>${localFile?'OpenUI → Native LVGL':'OpenUI Device Kit'}</h1>
-<p>${setupPreview?'This is your validated OpenUI layout rendered by native LVGL. Preview only; no board or model connection and no external network request.':fault?'Move the slider now. This local stream will cut out. Retry when it fails: the incoming default is 15%, but your edit wins.':'This local preview renders the supplied OpenUI as native LVGL widgets.'}</p>
+</style><main class="${localFile?'file-preview':''}"><small>${pump?'OPENUI DEVICE KIT / FIELD NOTES':setupPreview?'OPENUI RENDERER / LOCAL PREVIEW':'OPENUI RENDERER / LIVE SIMULATOR'}</small><h1>${pump?'When the pump feed goes quiet':localFile?'OpenUI → Native LVGL':'OpenUI Device Kit'}</h1>
+<p>${pump?'The last reading says the pump is running. What happens when the next reading never arrives? Watch the native display mark the gap and recover when a new sample arrives. No equipment is connected.':setupPreview?'This is your validated OpenUI layout rendered by native LVGL. Preview only; no board or model connection and no external network request.':fault?'Move the slider now. This local stream will cut out. Retry when it fails: the incoming default is 15%, but your edit wins.':'This local preview renders the supplied OpenUI as native LVGL widgets.'}</p>
 <div class="columns"><div><canvas width="${previewWidth}" height="${previewHeight}" aria-label="Native LVGL simulator display"></canvas>
-<button type="button" ${setupPreview?'hidden':''} disabled>Replay stream</button><output aria-live="polite"></output></div>
+<button type="button" ${setupPreview?'hidden':''} disabled>${pump?'Replay log':'Replay stream'}</button><output aria-live="polite"></output></div>
 <details ${localFile?'open':''}><summary>OpenUI source</summary><pre></pre></details></div></main><script>
 const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
 const replay=document.querySelector('button'),statusText=document.querySelector('output'),code=document.querySelector('pre');
 async function inspect(){try{
   const state=await (await fetch('/stream',{cache:'no-store'})).json();
   replay.disabled=!state.canReplay&&!state.canRetry;
-  replay.textContent=state.canRetry?(state.local?'Retry locally':'Retry generation (new API call)'):(state.local?'Restart drill':'Replay stream');
+  replay.textContent=state.canRetry?(state.local?'Retry locally':'Retry generation (new API call)'):(state.local?'Restart drill':'${pump?'Replay log':'Replay stream'}');
   if(statusText.textContent!==state.mode)statusText.textContent=state.mode;
   if(code.textContent!==state.source)code.textContent=state.source;
 }catch{}setTimeout(inspect,250);}
@@ -150,10 +169,12 @@ tick();let down=false,chain=Promise.resolve();
 const send=(e,on)=>{const r=canvas.getBoundingClientRect();const x=Math.round((e.clientX-r.left)*480/r.width),y=Math.round((e.clientY-r.top)*360/r.height);
   chain=chain.then(()=>fetch('/pointer?x='+x+'&y='+y+'&down='+Number(on),{method:'POST'})).catch(()=>{});
 };
-if(!${setupPreview}) {
+if(!${setupPreview||pump}) {
 canvas.onpointerdown=e=>{down=true;canvas.setPointerCapture(e.pointerId);send(e,true)};
 canvas.onpointermove=e=>{if(down)send(e,true)};
 canvas.onpointerup=canvas.onpointercancel=e=>{down=false;send(e,false)};
+}
+if(!${setupPreview}) {
 replay.onclick=()=>{
   replay.disabled=true;
   fetch(replay.textContent.startsWith('Retry')?'/retry':'/replay',{method:'POST'});
@@ -171,7 +192,7 @@ const server=createServer(async (req,res)=>{
       res.end(req.method==='HEAD'?undefined:html);return;
     }
     if(url.pathname==='/stream'&&req.method==='GET'){
-      if(waitingForViewer){waitingForViewer=false;generate();}
+      if(waitingForViewer){waitingForViewer=false;if(pump)playPump();else generate();}
       res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify(view));return;
     }
     if(url.pathname==='/frame'&&req.method==='GET'){
@@ -183,7 +204,7 @@ const server=createServer(async (req,res)=>{
         if(!view.canRetry){res.writeHead(409).end();return;}
         generate();res.writeHead(204).end();return;
       }
-      if(url.pathname==='/pointer'){
+      if(!pump&&url.pathname==='/pointer'){
         let x=Number(url.searchParams.get('x')),y=Number(url.searchParams.get('y'));
         if(!Number.isSafeInteger(x)||!Number.isSafeInteger(y)){res.writeHead(400).end();return;}
         write('POINTER|'+x+'|'+y+'|'+Number(url.searchParams.get('down')==='1')+'\n');res.writeHead(204).end();return;
@@ -192,7 +213,7 @@ const server=createServer(async (req,res)=>{
         if(!view.canReplay){res.writeHead(409).end();return;}
         if(fault){
           write('RESET\n');programSource=null;view.canReplay=false;generate();
-        }else play();
+        }else if(pump)playPump();else play();
         res.writeHead(204).end();return;
       }
     }
@@ -205,7 +226,7 @@ process.on('SIGINT',cleanup);process.on('SIGTERM',cleanup);
 if(!setupMono)panel.on('exit',cleanup);
 server.listen(Number(env.PORT??4173),'127.0.0.1');await once(server,'listening');
 console.log('Spectre panel: http://127.0.0.1:'+server.address().port);
-if(!setupMono&&panel.pid&&!fault){if(setupPreview)showFrame(setupFrame,programSource);else if(live)generate();else play();}
+if(!setupMono&&panel.pid&&!fault&&!pump){if(setupPreview)showFrame(setupFrame,programSource);else if(live)generate();else play();}
 }
 }
 
