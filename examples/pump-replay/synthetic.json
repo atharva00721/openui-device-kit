@@ -1,0 +1,12 @@
+{
+  "startUtc": "2026-01-01T09:41:00Z",
+  "staleAfterSec": 3,
+  "endSec": 14,
+  "samples": [
+    {"sec": 0,  "running": true, "pressureKpa": 182, "flowLpm": 23},
+    {"sec": 2,  "running": true, "pressureKpa": 185, "flowLpm": 24},
+    {"sec": 4,  "running": true, "pressureKpa": 184, "flowLpm": 24},
+    {"sec": 12, "running": true, "pressureKpa": 181, "flowLpm": 22},
+    {"sec": 14, "running": true, "pressureKpa": 183, "flowLpm": 23}
+  ]
+}
